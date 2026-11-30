@@ -1,0 +1,63 @@
+{
+{%- if disable_commit_signing %}
+  "env": {
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "commit.gpgsign",
+    "GIT_CONFIG_VALUE_0": "false",
+    "GIT_CONFIG_KEY_1": "tag.gpgsign",
+    "GIT_CONFIG_VALUE_1": "false"
+  },
+{%- endif %}
+  "permissions": {
+    "allow": [
+      {{ ("Bash(" ~ check_command ~ ")") | tojson }},
+      "Bash(git rev-parse --verify --quiet refs/spice/data)",
+      "Bash(gs log short -a)",
+      "Bash(scripts/ticket-graph.sh)",
+      "Bash(scripts/ticket.sh claim:*)",
+      "Bash(scripts/ticket.sh unready:*)",
+      "Bash(scripts/ticket.sh comment:*)",
+      "Bash(scripts/ticket.sh escalate:*)",
+      "Bash(scripts/ticket.sh promote:*)",
+      "Bash(scripts/ticket.sh needs-owner:*)",
+      "Bash(scripts/ticket.sh close * completed)",
+      "Bash(scripts/ticket.sh pr-base:*)",
+      "Bash(scripts/ticket.sh pr-milestone:*)",
+      "Bash(scripts/ticket.sh pr-body:*)"
+    ],
+    "ask": [
+      "Bash(scripts/ticket.sh ready:*)",
+      "Bash(scripts/ticket.sh close * not-planned)",
+      "Bash(scripts/ticket.sh close * duplicate *)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push origin --force:*)",
+      "Bash(git push origin -f:*)",
+      "Bash(git push origin --force-with-lease:*)",
+      "Bash(git push origin +*)",
+      "Bash(gs branch submit --force:*)",
+      "Bash(gs repo init:*)"
+    ],
+    "deny": [
+      "Bash(git push --delete:*)",
+      "Bash(git push origin --delete:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(gs repo sync:*)",
+      "Bash(git config --global:*)",
+      "Bash(git config --system:*)",
+      "Bash(gh issue edit:*)",
+      "Bash(gh issue close:*)",
+      "Bash(gh issue comment:*)",
+      "Bash(gh pr edit:*)"
+    ]
+  },
+  "sandbox": {
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "api.github.com"
+      ]
+    }
+  }
+}

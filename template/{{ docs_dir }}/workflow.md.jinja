@@ -1,0 +1,192 @@
+{%- set root = '../' * (docs_dir.split('/') | length) -%}
+# Workflow
+
+How work is done in {{ project_name }}. Work is planned in the docs ([Planning](planning.md)) and executed as GitHub issues, one PR per ticket.
+
+<!-- Managed by template-agents (copier). Local edits are merged on `copier update`. -->
+
+## Tracker
+
+GitHub holds the units of work:
+
+- **Milestones** for destinations (`DESTnnnn`).
+- **Issues** for slices and tickets. Tickets are sub-issues of a slice, or sit directly under the milestone.
+- **Blocked by** links for dependencies.
+- **Assignees** are the claim. Assigning an issue marks it as taken.
+- **Labels** for kinds (`kind:task`, `kind:bug`, `kind:planning`), for [tiers](#tiers) (`tier:junior`, `tier:senior`), for `needs:owner`, for `status:ready`, and for `priority:critical`. `scripts/agents-workflow/setup-github-labels.sh` creates them.
+
+### Status
+
+A ticket's status follows from the issue itself. Only Ready is set by hand, because it records your approval:
+
+| Status      | Signal                                        |
+| ----------- | --------------------------------------------- |
+| Backlog     | Open, without `status:ready`.                 |
+| Ready       | Open, with `status:ready`, and unassigned.    |
+| In progress | Open and assigned. The assignee is the claim. |
+| Done        | Closed as completed.                          |
+
+An agent adds `status:ready` only after you approve the ticket: in a planning session, or by picking it from the checklist that `orchestrate` shows when nothing is Ready (see [Orchestrate](orchestrate.md)). A reopened issue keeps its labels. Remove `status:ready` from a reopened bug, so it goes back to triage. Every session type can read and set labels with `gh` or the GitHub MCP, so no project board, workflow, or extra token keeps the status in sync.
+
+Filters: [Ready](https://github.com/{{ github_repo }}/issues?q=is%3Aopen+label%3Astatus%3Aready+no%3Aassignee), [In progress](https://github.com/{{ github_repo }}/issues?q=is%3Aopen+is%3Aissue+assignee%3A*), [Backlog](https://github.com/{{ github_repo }}/issues?q=is%3Aopen+is%3Aissue+-label%3Astatus%3Aready).
+
+### Waiting on you
+
+Everything an agent needs from you carries the `needs:owner` label, so one filter lists it: [open issues with `needs:owner`](https://github.com/{{ github_repo }}/issues?q=is%3Aopen+label%3Aneeds%3Aowner). An agent adds the label and a comment that says what it needs and what it recommends when:
+
+- an expensive question stops a ticket,
+- a ticket fails review twice,
+- the environment blocks a check (blocked-env), with the exact fix,
+- a check only you can do is due, such as a [gate](planning.md#gates).
+
+Answer in a comment, then remove the label. The session that resumes the work reads the comment. Open questions that belong to a destination still go on its page, and only the planning ticket that resolves them carries the label.
+
+## Tasks
+
+Create tickets from the [Task issue template]({{ root }}.github/ISSUE_TEMPLATE/task.md). It has three sections:
+
+- **Summary**: why the ticket exists, naming its destination (`DESTnnnn`).
+- **Done when**: the acceptance criteria as a checklist.
+- **Decisions**: the ID of each ADR (`ADRnnnn`) the ticket depends on.
+
+A ticket is **Ready** when its acceptance criteria are written, it has a [tier](#tiers), it has no open blocking question, and you have approved it. Approval adds the `status:ready` label (see [Status](#status)).
+
+## Bugs
+
+Bugs are filed with the [Bug issue template]({{ root }}.github/ISSUE_TEMPLATE/bug.md). They start in Backlog. A planning session triages each one, and triage ends in one of four outcomes:
+
+- **Ready:** the bug is reproduced and the fix is clear. The issue becomes a ticket: add a "Done when" checklist, a tier, links to any decisions, and, once you approve it, `status:ready`. Add a destination only if the bug blocks one. A fix that needs several tickets becomes a slice.
+- **Needs info:** the bug can't be reproduced yet. It stays in Backlog with a comment asking the reporter for what's missing.
+- **Blocked by an open question:** the fix depends on an open question. Answer it in a planning session, or open a `kind:planning` ticket for it and add a blocked-by link to that.
+- **Closed:** the bug is out of scope or a duplicate. Close it as "not planned" or as a duplicate, linking the original.
+
+Triage starts with the Backlog bugs at the beginning of every planning session.
+
+Rules:
+
+- Set the milestone only when the bug blocks a destination's goal. A bug found after its destination is reached is a standalone bug, with no destination.
+- There is no fast lane. A critical bug is triaged first, and gets `priority:critical`, so `orchestrate` runs its stack first.
+- "Done when" includes a regression test by default. Record a waiver in the ticket when a test isn't practical.
+- A regression of a fixed bug reopens the same issue. File a new issue, linked as related, only when the symptom changes.
+- The bug template asks for the version or commit where the bug appears. "Unknown" is allowed.
+
+Bugs found during execution:
+
+- **Small fix:** a change of 20 lines or fewer, in one commit, that needs no decision. Fix it in the ticket's PR as a separate commit, and mention it in the PR description. No issue, and no regression test is needed.
+- **Bigger than expected:** if the fix grows past 20 lines, file a bug issue, assign yourself to it, and open a draft PR for it directly. The bug has already been reproduced, so it doesn't go through a planning session.
+
+Before the repository is made public, add a private route for security reports, and link it here. Until then, all bugs are filed publicly in the issue tracker.
+
+## Planning sessions
+
+A planning session is you and an agent working out scope. It decides which tickets exist, which questions are open, and which tickets are Ready.
+
+- A planning session claims its planning ticket the same way an execution session claims a ticket. See [Planning tickets](planning.md#planning-tickets).
+- The agent adds `status:ready` to a ticket once you approve it in the session, and not before.
+- Open questions and decisions are updated on the destination page in the same session.
+- New destinations are created in the session too, once you approve their goal, following [Creating a destination](planning.md#creating-a-destination).
+
+## Execution sessions
+
+An execution session takes Ready tickets and turns them into PRs.
+
+- **Entry point.** The `orchestrate` skill runs the whole loop: it surveys the tracker, groups the eligible tickets into stacks (tickets linked by blocked-by links share a stack, ordered bottom-up), works the stacks one at a time, and ends with a summary. It asks you nothing until that summary, so it can run in the background. `orchestrate plan` only prints the stacks. `/wrap-up` ends a run after the current ticket, and `/wrap-up now` stops as soon as the running agent returns. See [Orchestrate](orchestrate.md).
+- **Resume from the tracker.** A session starts by having `scout` survey the state: open issues assigned to it, issues with `needs:owner`, open PRs and their bases, and the branch stack. It continues with the first unfinished ticket, rather than relying on what an earlier session remembered.
+- **Claim first.** Before any work, the agent assigns itself to the ticket with `scripts/ticket.sh claim <nn>`. The assignee makes the ticket In progress.
+- **Tracker writes go through `scripts/ticket.sh`.** Agents change labels, assignees, comments, and PR fields with its subcommands rather than raw `gh` calls, so each step can be allowed or confirmed on its own in the Claude Code permission rules. Raw `gh issue edit/close/comment` and `gh pr edit` are denied, so a sandboxed `gh` can't bypass those rules. Run the script without arguments for the list.
+- **One ticket, one PR.** An execution session acts as an orchestrator, even for one ticket, so each ticket runs on its tier's model. It runs one implementer per ticket, picked by the ticket's [tier](#tiers), sequentially, because each PR is stacked on the one before. Each implementer handles exactly one ticket.
+- **Reviewed before it is submitted.** When the implementer is done, the reviewer of the ticket's tier checks each "Done when" item itself and runs `{{ check_command }}`. Its verdict is pass, fail, or blocked-env. A fail goes to `senior-implementer` with the findings, and then to review again. After two fail verdicts on the same ticket, the session stops, comments the findings on the issue, and adds `needs:owner`. A blocked-env verdict means the environment prevented a check: it doesn't count as a fail, and the session stops with the exact fix, also under `needs:owner`. A junior reviewer can also report escalate (see [Tiers](#tiers)). A senior reviewer can also report needs-owner: the diff takes a design choice that is expensive to change and has more than one reasonable answer. The session then comments the question, the options, and a recommended answer on the issue, adds `needs:owner`, and stops. It doesn't count as a fail. Only a ticket that passed review is submitted, and its PR description records the verdict.
+- **Ambiguity is sorted by cost.** When the ticket and its ADRs leave a choice open, and a wrong guess is cheap to change later, the implementer takes the most reasonable reading and continues. It lists the choice in its report, and the PR lists it under *Decisions taken*, where your review sees it. When a wrong guess is expensive, the session stops: it comments the question and a recommended answer on the issue and adds `needs:owner`, and the next planning session puts it on the destination page as an open question. A junior implementer escalates design choices to the senior tier instead (see [Tiers](#tiers)).
+- **Commits and PRs link the issue.** A ticket can be split across several PRs. Use `Closes #nn` only when the PR completes the ticket: its last commit carries `Closes #nn`, and its PR description has a `Closes #nn` line, so the issue closes when that PR lands. Otherwise, use `Refs #nn` on every commit and in the PR description, so the PR is linked to the issue without closing it. A small fix with no issue has no lines.
+- **PRs take the milestone.** A PR is assigned the milestone of the issue it links, so it appears under the same destination. Set it when the PR is opened.
+- **Stacking locally uses git-spice.** Each ticket gets its own branch with `gs branch create`, committed with `gs commit create`. Name a branch `<nn>-<slug>`: the issue number, then a short kebab-case slug of the title, such as `42-parse-config-file`. Tools match a branch to its ticket by the number. The stack is inspected with `gs log short -a`. Whether git-spice tracks the repository is checked with `git rev-parse --verify --quiet refs/spice/data`, because any `gs` command initialises it. If the repository does not track branches with git-spice yet, use plain git, and ask before running `gs repo init`.
+- **Stacking with plain git.** Claude Code web sessions do not have git-spice. Each ticket branch starts from the previous one: `git switch -c <branch> <previous-branch>`, then commit with `git commit`.
+- **Submitting needs your go-ahead.** `gs branch submit` pushes and opens a PR. With plain git, `git push -u origin <branch>` and `gh pr create --base <previous-branch> --head <branch>` do the same. Run them when you ask, one branch at a time: parallel pushes race on `.git/config.lock`.
+- **Restacking.** After a lower branch changes, rebase each branch above it in order. `gs upstack restack` does this. With plain git, run `git rebase <previous-branch>` on each branch in turn. When the bottom PR merges, retarget the next PR to `{{ trunk_branch }}` with `scripts/ticket.sh pr-base <number> {{ trunk_branch }}`.
+- **Done is automatic.** The `Closes #nn` line closes the issue when its PR lands, and a closed issue is Done.
+
+## Agents
+
+Execution sessions hand the hands-on work to agents defined in `.claude/agents/`. Each definition sets the agent's model and effort. The session picks the agent for the job and does not override its model.
+
+| Agent                | Model  | Used for                                                                                                   |
+| -------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `junior-implementer` | Sonnet | A `tier:junior` ticket, and the rest of any ticket a senior implementer handed off.                        |
+| `senior-implementer` | Opus   | A `tier:senior` ticket, settling or taking over an escalated ticket, and every fix after a failed review.  |
+| `junior-reviewer`    | Sonnet | Reviewing a finished `tier:junior` ticket.                                                                 |
+| `senior-reviewer`    | Opus   | Reviewing a finished `tier:senior` ticket, and reviewing a whole destination.                              |
+| `scout`              | Haiku  | Read-only lookups that need no judgment: the resume survey, the next free ID, where a term or ADR is used. |
+
+The reviewer is never the same agent run as the implementer. It checks the work and reports a verdict, but it does not fix anything.
+
+### Orchestrating
+
+A session that runs agents is the orchestrator. Its context has to last for a whole stack of tickets, so it stays small:
+
+- The orchestrator does not write or edit code or tests itself. It plans, delegates, and keeps the tracker up to date.
+- Agents start with no context. Each delegation gives the issue number, the branch and its base, the ADRs and doc sections to read (by heading), the "Done when" checklist, and any constraints. It points to documents instead of pasting them.
+- Agents report in a fixed shape with a length cap: about 30 lines for implementers and `scout`, and about 40 for reviewers. The details belong in commits, PR descriptions, and issue comments, not in the report.
+- Agents run one at a time.
+
+### Tiers
+
+Opus costs more tokens than Sonnet, so a ticket uses Opus only when it needs design judgment. The tier is a label, set in the planning session that makes the ticket Ready:
+
+- **`tier:junior`**: the "Done when" checklist and the linked ADRs settle what to build. The change stays in one component and follows patterns the code already has. Examples: a new command or endpoint over an existing service, a test for existing behaviour, a docs page written from settled decisions.
+- **`tier:senior`**: the ticket needs design judgment. It introduces an interface or pattern the code does not have yet, spans components, touches concurrency, persistence formats, or external interfaces, or its criteria leave room for interpretation.
+
+When in doubt, choose junior. A ticket whose only open part is one design choice is junior too: the planning session settles the choice, as an ADR or as a decision in the ticket.
+
+A junior implementer that meets a design choice no ADR settles stops and reports **escalate** before committing to it. A senior implementer then picks up the same branch, keeping the junior's commits and starting from its uncommitted work, guided by the junior's report. A junior implementer that reports **blocked** goes the same way: the ticket reaches `needs:owner` only when the senior implementer is blocked too.
+
+The senior implementer settles the question first, then does one of two things:
+
+- **Hands back.** If the rest of the ticket needs no further design judgment, it commits the decision as code (the interface, types, or signatures it implies, and a test that pins them down) and reports **settled**. A junior implementer finishes the ticket on top of it, and treats the decision like an ADR. The ticket stays `tier:junior`, and the junior reviewer checks that the rest follows the decision. The PR lists the decision under *Decisions taken*, with its commit, where your review sees it.
+- **Takes over.** If the rest needs design judgment too, it finishes the ticket, which moves to `tier:senior`.
+
+A `tier:senior` ticket can be handed off the same way. The senior implementer makes the ticket's design choices early and commits them as code. When the rest is routine, pinned down by tests, and large enough to be worth a fresh agent run, it reports **settled**, and a junior implementer finishes the ticket. The ticket keeps `tier:senior`, so a senior reviewer reviews all of it, including the junior's part. Otherwise the senior implementer finishes the ticket itself.
+
+A ticket is handed off at most once. An escalation after a hand-off goes to a senior implementer that takes over. Opus works only on the decisions, unless the ticket turns out to need judgment throughout.
+
+A junior reviewer that finds an expensive design choice no ADR settles reports **escalate** instead of judging it. The ticket moves to `tier:senior`, and a senior reviewer reviews it again. This doesn't count as a fail.
+
+Every escalation leaves a comment on the issue that starts with "Escalated to tier:senior" and names the reason, even when the ticket is handed back. Planning sessions read these comments when they set tiers.
+
+Planning tickets have no tier. They run in a planning session, on the session's model.
+
+## Decisions
+
+Write an ADR in [Decisions](decisions/README.md) when a choice is hard to reverse or cuts across the project, or when it resolves an open question. Small choices stay in the PR or ticket.
+
+IDs are `ADRnnnn`, numbered in order and never reused. Filenames are the ID plus a slug, `ADRnnnn-title.md`, and every ADR sits directly in `decisions/`, whatever its status, so links to it never break. Parallel planning branches can take the same number: `scout` checks every branch for the next free ID. Template:
+
+```markdown
+# ADRnnnn: <Title>
+
+Status: Proposed | Accepted | Superseded by [ADRnnnn](ADRnnnn-<slug>.md) | Rejected
+Date: YYYY-MM-DD
+Question: <Link to the open question on the destination page, if any.>
+Issue: <Link to the planning ticket, if any.>
+
+## Context
+
+## Decision
+
+## Consequences
+
+## Alternatives considered
+
+<Options that were rejected, and why. This stops them coming back unnoticed.>
+```
+
+Statuses move from Proposed to Accepted once settled. A later ADR that replaces one marks it Superseded and links forward. A rejected option becomes an ADR with status Rejected, so it is not proposed again by accident.
+
+An ADR is final once it reaches `{{ trunk_branch }}`. Until then it is still under review, so it can be changed or dropped: edit its content, or delete its file, on the branch that carries it.
+
+## Links
+
+Between docs pages, use relative Markdown links to the file, such as `[ADR0003](decisions/ADR0003-csv-output.md)`. In issues and PRs, write the bare ID (`ADR0003`, `DEST0002`): `scripts/ticket-graph.sh` picks IDs up from there.
+
+## Scope changes
+
+Work beyond a destination's goal is ruled out on its page under *Non-goals*. Tickets that turn out to be out of scope are closed as "not planned".

@@ -1,0 +1,25 @@
+# Agent workflow
+
+{{ project_name }} is planned and built with an agent workflow. Claude Code loads this file at session start, alongside `CLAUDE.md`. It is managed by template-agents (copier): change the template, or expect `copier update` to merge your edits.
+
+## Process
+
+- Planning (destinations, open questions, decisions) lives in `{{ docs_dir }}/`. Read `planning.md` and `workflow.md` there before planning or executing work. Use the terms in `{{ docs_dir }}/glossary.md` in code, docs, and issues, and add new terms there.
+- Units of work are GitHub milestones, issues, and sub-issues in `{{ github_repo }}`. Status (Backlog, Ready, In progress, Done) follows from the issue: `status:ready` marks an approved ticket, the assignee is the claim, and a closed issue is Done. `workflow.md` has the table.
+- Issues are labelled `kind:task`, `kind:bug`, or `kind:planning`, and tasks carry `tier:junior` or `tier:senior`. Bugs are triaged in planning sessions. Commits for an issue carry `Refs #nn`. A PR that completes its ticket uses `Closes #nn` on its last commit and in its PR description; a PR that only part-completes it uses `Refs #nn` throughout.
+- Skills in `.claude/skills/` (`orchestrate`, `wrap-up`, `planning-session`, `execute-ticket`, `submit-ticket`, `triage-bugs`, `record-decision`, `restack-stack`) and agents in `.claude/agents/` (`junior-`/`senior-implementer`, `junior-`/`senior-reviewer`, `scout`) carry out this process. `/orchestrate` is the entry point.
+- Tracker writes go through `scripts/ticket.sh`; tracker reads for planning go through `scripts/ticket-graph.sh`. Raw `gh issue edit/close/comment` and `gh pr edit` are denied in `.claude/settings.json`.
+- `{{ check_command }}` runs every check. Run it before you consider work done; implementers commit only after it passes.
+
+## Git
+
+- Ticket branches are named `<nn>-<slug>` and stack on each other, starting from `{{ trunk_branch }}`.
+- Stacked branches use git-spice (`gs`) where the repository already tracks branches with it. Check with `git rev-parse --verify --quiet refs/spice/data` (exit 0: it does), not with a `gs` command: `gs log short -a` initialises git-spice in a repository that doesn't use it yet. Without git-spice, or where `gs` isn't installed (Claude Code web sessions), use the plain git equivalents in `workflow.md`. Ask before running `gs repo init`.
+- `.claude/settings.json` enforces the git rules: force-pushes ask first; merging PRs, deleting remote branches, `gs repo sync`, and global git config are denied.{% if disable_commit_signing %} Commits and tags are never signed in Claude Code sessions (its `env` block), because the sandbox cannot reach gpg-agent.{% endif %}
+- Merging is the owner's job.
+
+## Sandbox
+
+- Inside the Claude Code sandbox, `.claude/agents/`, `.claude/skills/`, `.claude/hooks/`, and `.claude/settings.json` are read-only. Before running its hooks, pre-commit checks out the staged version of files with unstaged changes and restores them afterwards. It can't do that for these files, so the commit fails and leaves the other unstaged changes rolled back, saved in the patch file it names under `~/.cache/pre-commit/`. Before a sandboxed commit, stage every change under those paths, or commit outside the sandbox. To recover a rolled-back file, run `git apply --include=<file> <patch>`.
+- The sandbox mounts empty character devices over paths it protects, so they show up as untracked files. Never `git add` one (`ls -l` shows a leading `c`).
+- Pushing, opening PRs, and `nix develop` need to run outside the sandbox.

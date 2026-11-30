@@ -1,0 +1,23 @@
+---
+name: triage-bugs
+description: Triage Backlog bug issues in a {{ project_name }} planning session, or file a bug found during execution. Used by planning-session and execute-ticket. Use directly only when the user asks to triage bugs. Closing an issue needs the user's confirmation.
+---
+
+# Triage bugs
+
+A checklist for "Bugs" in `{{ docs_dir }}/workflow.md`. The outcomes, rules, and reasons are there. Read that section first.
+
+## Triaging Backlog bugs
+
+1. List them: `gh issue list --label kind:bug --state open --search "-label:status:ready"`. Take critical bugs first.
+2. Give each bug one outcome from "Bugs": Ready, Needs info, Blocked by an open question, or Closed.
+   - **Ready:** add a "Done when" checklist with a regression test (or a recorded waiver), links to decisions, and a tier. Set the milestone only if the bug blocks a destination.
+   - **Needs info:** write the question for the reporter to a file under `$TMPDIR`, then `scripts/ticket.sh comment <nn> <file>`.
+   - **Blocked:** answer the question now, or open a `kind:planning` ticket and add a blocked-by link.
+   - **Closed:** confirm with the user first. Then `scripts/ticket.sh close <nn> not-planned`, or `scripts/ticket.sh close <nn> duplicate <original>`, which also comments the link to the original.
+3. Once the user approves a Ready bug, add `status:ready`, and `priority:critical` if it is critical: `scripts/ticket.sh ready <nn>`, or `scripts/ticket.sh ready <nn> --critical`.
+4. A reopened bug that still carries `status:ready` goes back to triage: remove the label with `scripts/ticket.sh unready <nn>`.
+
+## Bugs found during execution
+
+Follow "Bugs found during execution" in the same section: a small fix goes into the current PR as its own commit; a bigger one gets its own bug issue, claimed and opened as a draft PR directly.

@@ -1,0 +1,32 @@
+---
+name: record-decision
+description: Write a new ADR, or change an existing ADR's status, in {{ docs_dir }}/decisions/. Use when a choice is hard to reverse, cuts across the project, or resolves an open question, or when an ADR is accepted, superseded, or rejected.
+---
+
+# Record a decision
+
+The source of truth is the "Decisions" section of `{{ docs_dir }}/workflow.md`, which holds the ADR template. Read it before writing.
+
+## New ADR
+
+1. Find the next ID: ask `scout` for it. It checks the files on every branch, because parallel planning branches can take the same number. IDs are numbered in order and never reused.
+2. Create `{{ docs_dir }}/decisions/ADRnnnn-<slug>.md` from the template. The filename is the ID plus a slug. All ADRs sit in that one folder, whatever their status, so links to them never break.
+3. Fill in the Status line, the date, and the Question and Issue links if they apply. Write Context, Decision, Consequences, and Alternatives considered. List rejected options in Alternatives considered, so they don't come back unnoticed.
+4. Link the ADR from its destination page under *Decisions*, and remove the matching entry from *Open questions*.
+
+## Status changes
+
+Change the Status line. The file stays where it is.
+
+- **Accepted:** `Status: Accepted`.
+- **Superseded:** the replacing ADR is accepted. Set the old ADR's status to `Superseded by [ADRnnnn](ADRnnnn-<slug>.md)`.
+- **Rejected:** keep the file, with `Status: Rejected`. A rejected option is recorded so it isn't proposed again by accident.
+
+## Links
+
+Link ADRs and destinations with relative Markdown links to the file, such as `[ADR0003](../decisions/ADR0003-csv-output.md)` from a destination page. In issues and PRs, write the bare ID (`ADR0003`): `scripts/ticket-graph.sh` picks it up from there.
+
+## Checks
+
+- Check that every relative link you added resolves to an existing file.
+- Run `{{ check_command }}` before calling the work done.

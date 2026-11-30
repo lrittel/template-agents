@@ -1,0 +1,26 @@
+---
+name: restack-stack
+description: Restack a {{ project_name }} stack of ticket branches after a lower branch changes, or retarget the next PR to {{ trunk_branch }} after the bottom PR merges. Use when the user asks to restack, or after a PR in a stack has merged.
+---
+
+# Restack a stack
+
+The source of truth is the "Execution sessions" section of `{{ docs_dir }}/workflow.md`, under "Restacking".
+
+## Before rewriting history
+
+Restacking rewrites history, like `git rebase`. Check whether git-spice tracks the repository (`git rev-parse --verify --quiet refs/spice/data` exits 0), then inspect the stack with `gs log short -a`, or `git log` without git-spice. If any branch above the one that changed is already submitted, confirm with the user before restacking. The next submit will need a force-push.
+
+## Restack after a lower branch changes
+
+- **With git-spice:** from the changed branch, run `gs upstack restack`. It rebases each branch above in order.
+- **Without it:** for each branch above the changed one, in order, run `git switch <branch>` and then `git rebase <previous-branch>`.
+
+## After the bottom PR merges
+
+1. Retarget the next PR to `{{ trunk_branch }}`: `scripts/ticket.sh pr-base <number> {{ trunk_branch }}`.
+2. Restack the remaining branches as above, so they sit on `{{ trunk_branch }}`.
+
+Do not run `gs repo sync` unless the user asks. It deletes local branches whose PRs have merged, which is not a step this workflow asks for.
+
+Do not submit here. Pushing and updating PRs is the `submit-ticket` skill.

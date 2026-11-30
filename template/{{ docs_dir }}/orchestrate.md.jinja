@@ -1,0 +1,78 @@
+# Orchestrate
+
+The `orchestrate` skill is your main point of interaction with the agents. It sequences the other skills and agents, and adds no rules of its own: the rules are in [Workflow](workflow.md) and [Planning](planning.md).
+
+<!-- Managed by template-agents (copier). Local edits are merged on `copier update`. -->
+
+You start it with `/orchestrate`. It does not set `disable-model-invocation`, so Claude can also start it when you ask for it in your own words.
+
+| Command             | What it does                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `/orchestrate`      | Surveys the tracker, works the eligible tickets, and ends with a summary.           |
+| `/orchestrate plan` | Prints the stacks and stops. It claims no ticket, creates no branch, posts nothing. |
+| `/wrap-up`          | Ends the run after the ticket in progress, and starts nothing new.                  |
+| `/wrap-up now`      | Ends the run as soon as the running agent returns.                                  |
+
+## Flow
+
+```mermaid
+flowchart TD
+    start(["/orchestrate"]) --> survey["Survey: scout reads the tracker,<br>the branch stack, and the ticket graph"]
+    survey --> stacks["Compute the eligible tickets<br>and group them into stacks"]
+    stacks --> any{"Any eligible<br>ticket?"}
+
+    any -- no --> offer["Checklist: candidate tickets to approve,<br>and Ready planning tickets"]
+    offer -- "tickets picked" --> label["Add status:ready<br>to the picked tickets"]
+    label --> survey
+    offer -- "planning picked" --> planning["planning-session per ticket,<br>blockers first, then by number"]
+    planning --> survey
+    offer -- none --> stop(["Stop"])
+
+    any -- yes --> print["Print the stacks, Waiting,<br>and Overlap warnings"]
+    print --> dry{"Argument<br>plan?"}
+    dry -- yes --> stop
+    dry -- no --> nextStack["Take the next stack"]
+
+    nextStack --> ticket["execute-ticket for the next ticket,<br>bottom up: claim, branch, implement, review"]
+    ticket --> verdict{"Review<br>result"}
+    verdict -- pass --> moreTickets{"More tickets<br>in the stack?"}
+    moreTickets -- yes --> ticket
+    moreTickets -- no --> moreStacks{"More<br>stacks?"}
+    verdict -- "stop: needs:owner,<br>two fails, blocked-env" --> moreStacks
+    moreStacks -- yes --> nextStack
+    moreStacks -- no --> wrap
+
+    ticket -. "/wrap-up" .-> wrap["Wrap up: summary table, destinations<br>ready for review, planning work due"]
+    wrap --> submit["Ask which stacks to submit,<br>then submit-ticket for each"]
+    submit --> wait["Wait for feedback"]
+    wait -- "merge, answer, review<br>comments, new tickets" --> survey
+```
+
+## Stacks
+
+A ticket is **eligible** when it is open, is a `kind:task`, is Ready as [Tasks](workflow.md#tasks) defines it, is unassigned or assigned to you, has no `needs:owner`, and every blocker is closed or itself eligible.
+
+A ticket that is blocked by something open and not eligible, such as a gate, a planning ticket, or a ticket that is not Ready, is **waiting**. A gate ends every stack that passes through it.
+
+The stacks are built like this:
+
+- Blocked-by links between eligible tickets are the edges, and each connected group is one stack. A ticket with no links is a stack of one.
+- A stack is ordered bottom-up, so each ticket comes after its blockers. Ties break by issue number.
+- A stack that branches is linearised in that order and flagged, not split.
+- Two stacks that name the same component or path get an overlap warning, because their PRs will conflict when they merge. They are not merged into one stack.
+
+Independent stacks matter even though they run one at a time. A stack that stops does not hold up the others, and their PRs merge separately. Each stack starts from `{{ trunk_branch }}`, and each ticket's branch is named `<nn>-<slug>` and stacked on the branch below it.
+
+## Stopping and resuming
+
+A stop ends its stack only, and the run goes on with the next one. The causes are an expensive question, two failed reviews, a blocked environment, and an escalation that cannot be settled. In each case the ticket carries `needs:owner` and a comment. A ticket above a stopped one does not start.
+
+A run can end at any point, whether by `/wrap-up`, a usage limit, or a closed terminal. The state lives in the tracker, so the next run needs no memory of this one: claims are assignees, work is on `<nn>-<slug>` branches, and the survey finds both. Uncommitted changes on a ticket's branch are an interrupted implementer's work. The next run continues from them and never stashes or resets.
+
+## What it does not do
+
+- It does not write code or tests. Agents do, and the orchestrator keeps its context small.
+- It does not push, open PRs, or merge, until you pick stacks at wrap-up. Even then it never merges.
+- It does not add `status:ready` to a ticket you have not picked.
+- It does not run stacks in parallel. Parallel stacks would need a working tree each, which the sandbox makes awkward.
+- It does not start a planning session or a destination review unasked.

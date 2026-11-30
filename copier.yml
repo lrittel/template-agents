@@ -1,5 +1,92 @@
-readme_title:
-  type: str
-  help: What should the title of the readme be?
+# Agent-based workflow for Claude Code: orchestrator, tiered implementer and
+# reviewer agents, and a GitHub-issue-driven planning model.
+#
+# This template is a layer: it is meant to be applied on top of a project
+# template such as template-python, and it never writes files that such a
+# template owns (CLAUDE.md, README.md, Justfile, .gitignore, .envrc, ...).
+# The two places where it has to touch shared files are handled by
+# scripts/agents-workflow/install.sh, which merges instead of overwriting.
 
-_subdirectory: "template"
+_subdirectory: template
+
+# A separate answers file, so that `copier update` works for this template and
+# for the project template independently.
+_answers_file: .copier-answers.agents.yml
+
+_min_copier_version: "9.4"
+
+# Project-owned content: created once, never overwritten by an update.
+_skip_if_exists:
+  - "{{ docs_dir }}/glossary.md"
+  - "{{ docs_dir }}/decisions/README.md"
+  - "{{ docs_dir }}/destinations/README.md"
+
+_tasks:
+  # The project is its own repository. In a directory that already is one (e.g.
+  # after template-python), `git init` only reinitialises and keeps the branch,
+  # so the template works standalone and layered, in either order. Not guarded
+  # by `git rev-parse --is-inside-work-tree`: that is also true inside a parent
+  # repository (a monorepo, or this template's own test directory).
+  - command: git init --quiet --initial-branch={{ trunk_branch }}
+    when: "{{ _copier_operation == 'copy' }}"
+  # Merge the workflow's Claude Code settings into .claude/settings.json and add
+  # the sandbox-placeholder block to .gitignore. Idempotent.
+  - command: scripts/agents-workflow/install.sh
+
+# The template's source tree spells `.claude` through this hidden answer, e.g.
+# `template/{{ claude_dir }}/agents/`. The Claude Code sandbox mounts
+# `**/.claude/{agents,skills,settings.json,...}` read-only, which would make
+# the template's own sources uneditable from a sandboxed session. Not a
+# question: it is never asked and never recorded.
+claude_dir:
+  type: str
+  default: .claude
+  when: false
+
+project_name:
+  type: str
+  help: What is the project called? (Used in agent and skill descriptions.)
+  validator: >-
+    {% if not project_name.strip() %}The project name must not be empty.{% endif %}
+
+github_repo:
+  type: str
+  help: Which GitHub repository holds the issues and PRs? (owner/name)
+  validator: >-
+    {% if not (github_repo | regex_search('^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$')) %}Use the form owner/name.{% endif %}
+
+trunk_branch:
+  type: str
+  help: What is the trunk branch that ticket stacks start from?
+  default: main
+
+docs_dir:
+  type: str
+  help: >-
+    Where do the planning docs (workflow, destinations, decisions, glossary)
+    live? Inside `docs/`, mkdocs renders them too.
+  default: docs/project
+  validator: >-
+    {% if docs_dir.startswith('/') or docs_dir.endswith('/') or '..' in docs_dir %}Use a relative path without leading or trailing slash.{% endif %}
+
+check_command:
+  type: str
+  help: >-
+    Which single command runs every check (tests, lint, typecheck, format
+    check)? Implementers commit only after it passes and reviewers rerun it.
+    Keep it one command so a permission rule can allow it.
+  default: just check
+
+use_worktrunk:
+  type: bool
+  help: >-
+    Generate a worktrunk config (.config/wt.toml) that runs the check before
+    `wt merge`? Only useful for bare-repo + worktree layouts.
+  default: false
+
+disable_commit_signing:
+  type: bool
+  help: >-
+    Disable commit and tag signing for Claude Code sessions? The Claude Code
+    sandbox cannot reach gpg-agent, so signed commits fail inside it.
+  default: true

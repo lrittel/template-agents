@@ -1,0 +1,94 @@
+{%- set root = '../' * (docs_dir.split('/') | length) -%}
+# Planning
+
+How destinations, milestones, and open questions are planned in {{ project_name }}. Planning lives in the docs. Units of work live on GitHub. Each destination has one page in [Destinations](destinations/README.md).
+
+<!-- Managed by template-agents (copier). Local edits are merged on `copier update`. -->
+
+## Model
+
+- **Destination** (`DESTnnnn`): a goal the project works toward, such as a release or a feature. Each destination is a GitHub milestone titled with its ID and name, for example `DEST0001: Release 1.0`.
+- **Slice**: a feature issue under the milestone. It exists only when it groups two or more tickets.
+- **Ticket**: a unit of work. It is a sub-issue of a slice, or sits directly under the milestone when it stands alone.
+- **Decision** (`ADRnnnn`): an [architecture decision record](decisions/README.md) in the docs.
+- **Planning ticket** (`kind:planning`): work that resolves open questions, or plans a feature that has no plan yet. It is closed as completed once its questions are answered and its output is written down.
+- **Gate**: a ticket where execution stops until you have checked the work yourself. See [Gates](#gates).
+
+The docs own *why* and *what was decided*. GitHub owns *status*, *owner*, and *when*. Neither copies the other.
+
+## Destination page
+
+Each destination gets `destinations/DESTnnnn-<slug>.md`, created before its first ticket. Its state is its `Status:` line. The file never moves, so links to it never break. Use this template:
+
+```markdown
+# DESTnnnn: <Destination name>
+
+Status: Open | Reached | Cancelled
+Milestone: <link to the GitHub milestone>
+
+## Goal
+
+<What reaching this destination looks like, and the success criteria.>
+
+## Non-goals
+
+- <Thing ruled out>: <one-line reason>.
+
+## Gates
+
+- <Gate name>: <what you check, and after which tickets>. Ticket: <link to the gate ticket>.
+
+## Open questions
+
+- <Question>. Ticket: <link to the planning ticket, if any>.
+
+## Decisions
+
+- [ADRnnnn](../decisions/ADRnnnn-<slug>.md): <one-line gist>.
+```
+
+Rules:
+
+- An open question stays in the list until it is answered. The answer becomes an ADR, the entry is removed, and the ADR is linked under *Decisions*.
+- An open question that needs effort gets a `kind:planning` ticket, which may cover several questions. A cheap question is answered in the next planning session, or gets a ticket there if it turns out to need one.
+- A ticket blocked by an open question gets a native "blocked by" link to the planning ticket. A ticket is not Ready while it has a blocking question.
+
+## Gates
+
+A gate is a point where execution stops until you have checked the work yourself, for example how a feature feels once it works end to end. Agents check tickets one at a time. A gate is where you check what they add up to.
+
+- Each gate is a ticket under the milestone, titled `Gate: <name>`, with the `needs:owner` label and no tier. Its "Done when" lists what you check. It never gets `status:ready`.
+- Tickets after the gate get a "blocked by" link to the gate ticket, so they are not Ready until it closes.
+- You close the gate ticket when the checks pass. Findings become new tickets.
+- Every destination has at least one gate: the last one, before it is reached. Add others where a wrong turn would be expensive to undo.
+
+Gates are planned with the destination, and listed on its page under *Gates*.
+
+## Reaching a destination
+
+A destination is reached when its goal and success criteria are met. In this order:
+
+1. **Tickets.** Every ticket under the milestone is closed, except the final gate.
+2. **Review.** Run `senior-reviewer` on the destination's range: from the commit that added its page to the current `{{ trunk_branch }}`. Findings that matter become tickets under the milestone. Repeat once they are closed, until the review passes.
+3. **Final gate.** You check the success criteria yourself and close the final gate ticket.
+4. **User-facing docs.** Update what users read about the project's state: the README, the changelog, or the release notes.
+5. **Close.** Set the page's line to `Status: Reached`, commit it as `docs(project): reach DESTnnnn <name>`, and close the milestone with `gh api -X PATCH repos/{owner}/{repo}/milestones/<number> -f state=closed`.
+
+A cancelled destination skips steps 2 to 4. Its open tickets are closed as not planned, and its page gets `Status: Cancelled`.
+
+## Creating a destination
+
+A destination is created in a [planning session](workflow.md#planning-sessions), and only after you have approved its goal, non-goals, and success criteria. Create it in this order:
+
+1. **Next ID.** Ask `scout`: it takes the highest `DESTnnnn` across the milestones and the files in `destinations/`, then adds one. IDs are numbered in order and never reused, even for cancelled destinations.
+2. **Milestone.** Create it with `gh api repos/{owner}/{repo}/milestones -f title="DESTnnnn: <Name>" -f description="<One line.>"`. Keep the `html_url` from the response for the page.
+3. **Page.** Write `destinations/DESTnnnn-<slug>.md` from the template, with `Status: Open` and the milestone URL in the `Milestone:` line.
+4. **Commit.** Stage the file, then commit it as `docs(project): add DESTnnnn <name>`.
+
+Create the milestone before the page, so the page can link to it.
+
+## Planning tickets
+
+A planning ticket resolves open questions. Create it from the [Planning issue template]({{ root }}.github/ISSUE_TEMPLATE/planning.md). Its "Done when" lists the questions it must answer. An agent claims it by assigning itself, like any other ticket. It is Ready once it lists those questions and you have approved the scope, which adds `status:ready`. Each answer becomes an ADR, or a slice or ticket if it turns out to need work. The ticket is closed as completed once all its questions are answered.
+
+Non-goals are scope decisions. They live on the destination page, not in a separate list.
