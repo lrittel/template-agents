@@ -1,0 +1,48 @@
+# template-agents
+
+A copier template that adds an agent-based workflow for Claude Code (orchestrator skill, tiered implementer and reviewer agents, GitHub-issue planning) to a project. It is a **layer**: used on its own, or on top of a project template such as template-python. `README.md` covers usage; this file covers working on the template.
+
+## Layout
+
+- `copier.yml`: questions, `_skip_if_exists`, and the tasks (`git init`, then `scripts/agents-workflow/install.sh`).
+- `template/`: the rendered tree (`_subdirectory`). Files ending in `.jinja` are rendered; all others are copied verbatim.
+- `includes/`: Jinja partials shared by the junior/senior agent pairs. Includes resolve from the repository root, not from `template/`, so they are never copied into projects.
+- `test/`: one directory per scenario with a `run_test.sh`, and `lib.sh` with the shared checks. Generated projects land in `test/*/files` (ignored).
+- `run-copier.sh`, `flake.nix`: the `nix run` wrapper.
+
+## Commands
+
+- `just run-tests` generates every test project and runs its checks. `TEMPLATE_PYTHON=../template-python just run-tests` layers onto a local template-python checkout instead of GitHub; its committed `main` is used, not its working tree.
+- `just clean-test-projects` removes the generated projects.
+- Run `just run-tests` before you consider a change done, and add a check to `test/lib.sh` or a scenario's `run_test.sh` for new behaviour.
+
+## Rules for the template
+
+- **Never overwrite a file a project template owns** (`CLAUDE.md`, `README.md`, `Justfile`, `.envrc`, `.pre-commit-config.yaml`, ...). Process rules go in `.claude/rules/agent-workflow.md`, which Claude Code loads at session start. The starter `CLAUDE.md` is generated only when `generate_claude_md` is answered yes.
+- **Shared files are merged, not written:** `.claude/settings.json` through `scripts/agents-workflow/claude-settings.json.jinja` and `merge-settings.jq`, and `.gitignore` through the managed block from `scripts/agents-workflow/gitignore`. `install.sh` must stay idempotent; `check_settings` in `test/lib.sh` tests that.
+- **Answers live in `.copier-answers.agents.yml`**, so this template and the project template update independently. Don't rename it.
+- **Project-owned files** (glossary, decisions and destinations READMEs, the starter `CLAUDE.md`) belong in `_skip_if_exists`.
+- **Keep the agent pairs in sync through `includes/`:** shared rules go in a partial, tier-specific sections stay in the agent file. Each agent still gets a full rendered copy, because an agent's body is its system prompt and survives compaction. `check_shared_rules` compares the rendered `## Rules` sections.
+- **The same facts appear in several places** (`Closes`/`Refs`, the verdicts, git-spice detection, the tracker scripts): the rules file, `workflow.md`, the skills, and the agents. Change all of them together.
+- **Every command a skill tells an agent to run must be non-interactive** (e.g. `gs branch submit` with `--no-web --no-draft --title --body`), and every tracker write goes through `scripts/ticket.sh`, because raw `gh issue edit/close/comment` and `gh pr edit` are denied.
+- **Detect git-spice with `git rev-parse --verify --quiet refs/spice/data`**, never with a `gs` command: `gs log short -a` initialises git-spice in a repository that doesn't use it.
+
+## Jinja and copier pitfalls
+
+- Path segments are templated: `template/{{ docs_dir }}/` (the answer may contain `/`), and `{% if use_worktrunk %}.config{% endif %}` for optional files.
+- Text that must keep its own `{{ ... }}` (worktrunk's `{{ repo_path }}`, GitHub Actions' `${{ }}`) goes in `{% raw %}`; `check_rendered` greps rendered files for leftover Jinja.
+- Values that land in JSON or TOML go through `| tojson` (see `check_command`).
+- An `{% include %}` output ends with the partial's final newline: put the next heading directly on the line after the include tag, and use `-%}` on an include that ends a file.
+- Links from `template/{{ docs_dir }}/` to repo-root files use the computed `{{ root }}` prefix, because the docs dir's depth is an answer.
+
+## Sandbox
+
+- The Claude Code sandbox makes `**/.claude/{agents,skills,hooks,settings.json}` read-only from the next command on. That is why the source tree spells `.claude` as `{{ claude_dir }}` (a hidden `when: false` answer): never create a literal `template/.claude/` directory.
+- For the same reason, the generated `test/*/files/.claude/` paths can't be deleted inside the sandbox: run `just clean-test-projects` outside it. `run-tests` cleans first, so clean outside the sandbox, then run the tests inside it.
+- copier renders this dirty working tree with `git add -A`, which fails on the sandbox's placeholder character devices. That's why the root `.gitignore` lists every placeholder path, unlike the shorter list generated projects get. Never `git add` a character device.
+- `nix` commands (e.g. `nix shell nixpkgs#shellcheck`) can't reach the daemon socket inside the sandbox.
+
+## Git
+
+- Commit messages: a short imperative subject, then a body that explains the why. No other convention yet.
+- Commits are unsigned inside the sandbox: pass `-c commit.gpgsign=false`.
