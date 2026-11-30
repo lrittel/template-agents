@@ -2,8 +2,9 @@
 # reviewer agents, and a GitHub-issue-driven planning model.
 #
 # This template is a layer: it is meant to be applied on top of a project
-# template such as template-python, and it never writes files that such a
+# template such as template-python, and it never overwrites files that such a
 # template owns (CLAUDE.md, README.md, Justfile, .gitignore, .envrc, ...).
+# A starter CLAUDE.md is generated only on request (generate_claude_md).
 # The two places where it has to touch shared files are handled by
 # scripts/agents-workflow/install.sh, which merges instead of overwriting.
 
@@ -16,7 +17,10 @@ _answers_file: .copier-answers.agents.yml
 _min_copier_version: "9.4"
 
 # Project-owned content: created once, never overwritten by an update.
+# CLAUDE.md is generated only when generate_claude_md is answered yes; listing
+# it here keeps `copier update` from overwriting it once it is filled in.
 _skip_if_exists:
+  - CLAUDE.md
   - "{{ docs_dir }}/glossary.md"
   - "{{ docs_dir }}/decisions/README.md"
   - "{{ docs_dir }}/destinations/README.md"
@@ -76,6 +80,14 @@ check_command:
     check)? Implementers commit only after it passes and reviewers rerun it.
     Keep it one command so a permission rule can allow it.
   default: just check
+
+generate_claude_md:
+  type: bool
+  help: >-
+    Generate a starter CLAUDE.md (layout, commands, conventions)? The agents
+    read CLAUDE.md for these. Answer yes when using this template on its own;
+    answer no when a project template such as template-python provides one.
+  default: false
 
 use_worktrunk:
   type: bool

@@ -20,7 +20,7 @@ check "template-python answers untouched by us" bash -c '! grep -q github_repo .
 
 # Files template-python owns are untouched.
 check "CLAUDE.md is template-python's" grep -q '^`src`-layout Python project' CLAUDE.md
-check "CLAUDE.md does not mention agents" bash -c '! grep -q orchestrate CLAUDE.md'
+check "CLAUDE.md is not the starter" bash -c '! grep -q "Starter file from template-agents" CLAUDE.md'
 check "Justfile is template-python's" grep -q '^run-tests' Justfile
 
 # Shared files carry both.

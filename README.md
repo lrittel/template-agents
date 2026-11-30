@@ -43,6 +43,7 @@ existing repository) and `scripts/agents-workflow/install.sh`.
 | `.claude/agents/`                   | `junior-`/`senior-implementer`, `junior-`/`senior-reviewer`, `scout`                    |
 | `.claude/skills/`                   | `orchestrate` (entry point), `execute-ticket`, `submit-ticket`, `restack-stack`, `planning-session`, `triage-bugs`, `record-decision`, `wrap-up` |
 | `.claude/rules/agent-workflow.md`   | The process rules. Claude Code loads rule files at session start, next to `CLAUDE.md`   |
+| `CLAUDE.md`                         | Optional (`generate_claude_md`): a starter for the project's layout, commands, and conventions |
 | `<docs_dir>/`                       | `workflow.md`, `planning.md`, `orchestrate.md`, `glossary.md`, `decisions/`, `destinations/` |
 | `.github/`                          | Task, bug, and planning issue templates, and the PR template                            |
 | `scripts/ticket.sh`                 | Every tracker write the agents make, one subcommand per step, so permissions can target each |
@@ -52,9 +53,15 @@ existing repository) and `scripts/agents-workflow/install.sh`.
 
 ## Composing with another template
 
-The template never writes a file that a project template owns: no
+The template never overwrites a file that a project template owns: no
 `CLAUDE.md`, `README.md`, `Justfile`, `.envrc`, or `.pre-commit-config.yaml`.
+Apply the project template **first**.
 
+- **`CLAUDE.md`:** the agents read it for the layout, commands, and code
+  conventions. The question `generate_claude_md` (default: no) creates a
+  starter to fill in: answer yes when using this template on its own, no on
+  top of template-python, which brings its own. Once created, `copier update`
+  never overwrites it.
 - **Answers:** stored in `.copier-answers.agents.yml`, so `copier update` works
   for each template on its own: `copier update --answers-file .copier-answers.agents.yml --trust`.
 - **Instructions:** go to `.claude/rules/agent-workflow.md` instead of `CLAUDE.md`.

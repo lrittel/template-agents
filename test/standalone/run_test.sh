@@ -16,6 +16,6 @@ check "trunk is main" test "$(git symbolic-ref --short HEAD)" = main
 check "no worktrunk config by default" test ! -e .config/wt.toml
 check "signing disabled by default" jq -e '.env.GIT_CONFIG_VALUE_0 == "false"' .claude/settings.json
 check "check command allowed" jq -e '.permissions.allow | index("Bash(just check)")' .claude/settings.json
-check "no CLAUDE.md written" test ! -e CLAUDE.md
+check "no CLAUDE.md unless asked" test ! -e CLAUDE.md
 
 finish

@@ -43,6 +43,7 @@ create-test-projects: clean-test-projects
         --data trunk_branch=develop \
         --data docs_dir=handbook \
         --data 'check_command=make check ARGS="-q"' \
+        --data generate_claude_md=true \
         --data use_worktrunk=true \
         --data disable_commit_signing=false
 
