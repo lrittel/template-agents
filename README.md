@@ -1,6 +1,15 @@
 # My template for my personal agent-based workflow
 
-Usage:
+A [copier](https://copier.readthedocs.io/) template that adds an agent-based
+workflow for Claude Code to a project: an orchestrator skill, tiered
+implementer and reviewer agents, and a planning model built on GitHub
+milestones, issues, and labels. It was extracted from the workflows of
+circuitext and sigflow.
+
+It is a **layer**. Apply it on top of a project template such as
+[template-python](https://github.com/lrittel/template-python), or on its own.
+
+## Usage
 
 ```bash
 # Without Nix
@@ -9,3 +18,75 @@ copier copy --trust "https://github.com/lrittel/template-agents.git" <destinatio
 # With Nix
 nix run "github:lrittel/template-agents" -- copy --trust <destination>
 ```
+
+On top of template-python, generate the project first, then add this layer to
+the same directory:
+
+```bash
+copier copy --trust gh:lrittel/template-python my-project
+copier copy --trust gh:lrittel/template-agents my-project
+```
+
+Then, once the GitHub repository exists, create the workflow's labels:
+
+```bash
+scripts/agents-workflow/setup-github-labels.sh
+```
+
+`--trust` is needed for the tasks in `copier.yml`: `git init` (a no-op in an
+existing repository) and `scripts/agents-workflow/install.sh`.
+
+## What it generates
+
+| Path                                | What                                                                                    |
+| ----------------------------------- | --------------------------------------------------------------------------------------- |
+| `.claude/agents/`                   | `junior-`/`senior-implementer`, `junior-`/`senior-reviewer`, `scout`                    |
+| `.claude/skills/`                   | `orchestrate` (entry point), `execute-ticket`, `submit-ticket`, `restack-stack`, `planning-session`, `triage-bugs`, `record-decision`, `wrap-up` |
+| `.claude/rules/agent-workflow.md`   | The process rules. Claude Code loads rule files at session start, next to `CLAUDE.md`   |
+| `<docs_dir>/`                       | `workflow.md`, `planning.md`, `orchestrate.md`, `glossary.md`, `decisions/`, `destinations/` |
+| `.github/`                          | Task, bug, and planning issue templates, and the PR template                            |
+| `scripts/ticket.sh`                 | Every tracker write the agents make, one subcommand per step, so permissions can target each |
+| `scripts/ticket-graph.sh`           | The open issues as a JSON graph, which `orchestrate` builds its stacks from             |
+| `scripts/agents-workflow/`          | The settings fragment, the installer that merges it, and the label setup script         |
+| `.config/wt.toml`                   | Optional: a worktrunk `pre-merge` hook that runs the check command                      |
+
+## Composing with another template
+
+The template never writes a file that a project template owns: no
+`CLAUDE.md`, `README.md`, `Justfile`, `.envrc`, or `.pre-commit-config.yaml`.
+
+- **Answers:** stored in `.copier-answers.agents.yml`, so `copier update` works
+  for each template on its own: `copier update --answers-file .copier-answers.agents.yml --trust`.
+- **Instructions:** go to `.claude/rules/agent-workflow.md` instead of `CLAUDE.md`.
+- **`.claude/settings.json` and `.gitignore`:** shared, so
+  `scripts/agents-workflow/install.sh` merges into them instead of overwriting.
+  Permission rules and hooks are unioned, and `.gitignore` gets a marked block.
+  The script is idempotent. Run it again after the project template has
+  rewritten either file.
+- **The check:** agents need one command that runs every check (`check_command`,
+  default `just check`). template-python has no such recipe yet, so either add
+  one there or answer with an existing recipe.
+
+## Developing the template
+
+```bash
+just run-tests                                 # against gh:lrittel/template-python
+TEMPLATE_PYTHON=../template-python just run-tests   # against a local checkout's main
+```
+
+`just run-tests` generates three projects under `test/*/files` (standalone,
+layered on template-python, and every non-default option) and runs
+`test/*/run_test.sh` in each. `test/lib.sh` holds the shared checks: the
+layout, leftover Jinja, agent and skill frontmatter, matching shared rules in
+each agent pair, shellcheck, idempotent settings merging, and relative links.
+
+Notes for editing:
+
+- The source tree spells `.claude` as `{{ claude_dir }}`, a hidden copier
+  answer. The Claude Code sandbox mounts `**/.claude/{agents,skills,...}`
+  read-only, which would otherwise make the template's own sources uneditable
+  from a sandboxed session. For the same reason, `just clean-test-projects`
+  has to run outside the sandbox.
+- `includes/` holds the rules each junior/senior agent pair shares. Each agent
+  file includes them, so each pair renders from one source and can't drift
+  apart. Includes resolve from the repository root, not from `template/`.
