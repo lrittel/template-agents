@@ -1,2 +1,38 @@
 /.direnv/
 /test/*/files
+
+# Raw exports from the source projects' sessions; not part of the template.
+/incoming/
+
+# Claude Code sandbox placeholders: the sandbox mounts empty character devices
+# over paths it protects. copier renders a dirty template by running
+# `git add -A` over a copy of this tree, which fails on character devices and
+# only honours .gitignore, so every placeholder is ignored here.
+#
+# This is safe in this repository only: its root is template source, and the
+# template's content lives under template/. Generated projects ignore a
+# shorter list (template/scripts/agents-workflow/gitignore), because there
+# these paths can be real project files.
+/.bash_profile
+/.bashrc
+/.gitconfig
+/.gitmodules
+/.idea
+/.mcp.json
+/.profile
+/.ripgreprc
+/.vscode
+/.zprofile
+/.zshrc
+/.claude/agents
+/.claude/commands
+/.claude/hooks
+/.claude/launch.json
+/.claude/loop.md
+/.claude/output-styles
+/.claude/routines
+/.claude/scheduled_tasks.json
+/.claude/settings.json
+/.claude/settings.local.json
+/.claude/skills
+/.claude/workflows

@@ -1,55 +1,64 @@
+# Where template-python comes from for the layering test. Point it at a local
+# checkout to test unpublished changes: TEMPLATE_PYTHON=../template-python just run-tests
+template_python := env("TEMPLATE_PYTHON", "gh:lrittel/template-python")
+
+_list:
+    just --list
+
+# Removes the generated test projects. Inside the Claude Code sandbox the
+# generated .claude/ paths are read-only, so run this outside it.
 [group("test")]
 clean-test-projects:
-    find test -path "*/files" -exec rm -rf \{\} \+
+    find test -mindepth 2 -maxdepth 2 -name files -type d -exec rm -rf {} +
 
 [group("test")]
 [positional-arguments]
 _create-test-project name *EXTRA_ARGS:
     mkdir -p "test/{{ name }}/files"
-
-    shift && \
-        copier copy . "test/{{ name }}/files" --trust \
-            "$@"
-
-    direnv allow "test/{{ name }}/files"
+    shift && copier copy . "test/{{ name }}/files" --trust --defaults "$@"
 
 [group("test")]
 create-test-projects: clean-test-projects
-    mkdir -p test
+    # template-agents alone, all defaults.
+    just _create-test-project standalone \
+        --data project_name=standalone \
+        --data github_repo=example/standalone
 
-    # Example test case
-    just _create-test-project example \
-        --data readme_title="Test case"
+    # template-agents layered on a template-python project. template-python's
+    # tasks (uv, pre-commit) are skipped: only its files matter here. Its
+    # committed `main` is used, so a dirty local checkout doesn't leak in.
+    mkdir -p test/on-template-python/files
+    copier copy "{{ template_python }}" test/on-template-python/files \
+        --trust --defaults --skip-tasks --vcs-ref main \
+        --data project_name=on-template-python
+    just _create-test-project on-template-python \
+        --data project_name=on-template-python \
+        --data github_repo=example/on-template-python \
+        --data check_command="just run-tests"
+
+    # Every non-default option.
+    just _create-test-project options \
+        --data project_name=options \
+        --data github_repo=example/options \
+        --data trunk_branch=develop \
+        --data docs_dir=handbook \
+        --data 'check_command=make check ARGS="-q"' \
+        --data use_worktrunk=true \
+        --data disable_commit_signing=false
 
 [group("test")]
 _run-test name:
-    #!/usr/bin/env bash
-    set -euxo pipefail
+    cd "test/{{ name }}/files" && "../run_test.sh"
 
-    test_dir="$(realpath "test/{{ name }}")"
-    test_script="$(realpath "$test_dir/run_test.sh")"
-
-    # cd to control the directory that gets mounted into the Docker container.
-    cd "$test_dir/files"
-
-    if [ -x "$test_script" ]; then
-        echo "running $test_script ..."
-        # Avoid infinite recursion in case of bugs.
-        export JUSTFILE_CEILING="$test_dir"
-        direnv exec "." "$test_script"
-        echo "$test_script done"
-    else
-        echo "$test_script does not exist, skipping tests for \"{{ name }}\""
-    fi
-
+# Generates every test project and runs its checks.
 [group("test")]
-run-tests: \
-        clean-test-projects \
-        create-test-projects
+run-tests: create-test-projects
     #!/usr/bin/env bash
-    set -euxo pipefail
-
-    for d in test/*; do
-        just _run-test "$(basename "$d")"
+    set -euo pipefail
+    status=0
+    for d in test/*/; do
+        name=$(basename "$d")
+        echo "=== $name"
+        just _run-test "$name" || status=1
     done
-
+    exit "$status"

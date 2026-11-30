@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Every non-default option: worktrunk on, signing left alone, a one-level docs
+# dir, another trunk name, and a check command that needs JSON escaping.
+source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
+
+docs=handbook
+check_layout "$docs"
+check_rendered "$docs"
+check_frontmatter
+check_shared_rules
+check_scripts
+check_settings
+check_links "$docs"
+
+check "trunk is develop" test "$(git symbolic-ref --short HEAD)" = develop
+check "skills use the trunk" grep -q 'pr-base <number> develop' .claude/skills/restack-stack/SKILL.md
+check "worktrunk config exists" test -f .config/wt.toml
+check "worktrunk keeps its own template var" grep -qF '{{ repo_path }}/../develop' .config/wt.toml
+check "worktrunk runs the check" grep -qF 'check = "make check ARGS=\"-q\""' .config/wt.toml
+check "signing left alone" jq -e 'has("env") | not' .claude/settings.json
+check "quoted check command allowed" jq -e '.permissions.allow | index("Bash(make check ARGS=\"-q\")")' .claude/settings.json
+check "agents run the check" grep -qF 'Run `make check ARGS="-q"` before every commit' .claude/agents/junior-implementer.md
+
+finish

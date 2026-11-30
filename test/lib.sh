@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Assertions shared by the test cases. Each test's run_test.sh sources this
+# file and runs with the generated project as its working directory.
+set -euo pipefail
+
+failures=0
+
+pass() { printf '  ok    %s\n' "$*"; }
+fail() {
+  printf '  FAIL  %s\n' "$*" >&2
+  failures=$((failures + 1))
+}
+check() {
+  local what=$1
+  shift
+  if "$@" >/dev/null 2>&1; then pass "$what"; else fail "$what"; fi
+}
+finish() {
+  if ((failures > 0)); then
+    echo "$failures check(s) failed" >&2
+    exit 1
+  fi
+  echo "all checks passed"
+}
+
+# The files every generated project must contain, for a given docs dir.
+check_layout() {
+  local docs=$1 f
+  for f in \
+    .claude/agents/{junior,senior}-{implementer,reviewer}.md \
+    .claude/agents/scout.md \
+    .claude/skills/{orchestrate,execute-ticket,submit-ticket,restack-stack,wrap-up,triage-bugs,record-decision,planning-session}/SKILL.md \
+    .claude/rules/agent-workflow.md \
+    .claude/settings.json \
+    .github/ISSUE_TEMPLATE/{task,bug,planning}.md \
+    .github/ISSUE_TEMPLATE/config.yml \
+    .github/pull_request_template.md \
+    scripts/ticket.sh scripts/ticket-graph.sh \
+    scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore} \
+    "$docs"/{workflow,planning,orchestrate,glossary}.md \
+    "$docs"/{decisions,destinations}/README.md \
+    .copier-answers.agents.yml; do
+    check "exists: $f" test -f "$f"
+  done
+  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh; do
+    check "executable: $f" test -x "$f"
+  done
+}
+
+# Nothing copier should have rendered is left as raw Jinja, in the files this
+# template owns. .config/wt.toml is excluded: worktrunk's own `{{ repo_path }}`
+# is meant to survive. Other templates' files (GitHub Actions' `${{ }}`) too.
+check_rendered() {
+  if grep -rnE '\{\{|\{%|\{#' .claude/agents .claude/skills .claude/rules \
+    .github/ISSUE_TEMPLATE .github/pull_request_template.md scripts "$1"; then
+    fail "no unrendered Jinja"
+  else
+    pass "no unrendered Jinja"
+  fi
+}
+
+# Each agent and skill declares the name its path implies.
+check_frontmatter() {
+  local f name
+  for f in .claude/agents/*.md; do
+    name=$(basename "$f" .md)
+    check "agent name: $name" grep -qx "name: $name" "$f"
+    check "agent model: $name" grep -qE '^model: (sonnet|opus|haiku)$' "$f"
+  done
+  for f in .claude/skills/*/SKILL.md; do
+    name=$(basename "$(dirname "$f")")
+    check "skill name: $name" grep -qx "name: $name" "$f"
+  done
+}
+
+# Agent pairs share their rules verbatim (rendered from one include).
+check_shared_rules() {
+  local a b
+  for pair in implementer reviewer; do
+    # Only the lines of the "## Rules" section, up to the next heading.
+    a=$(awk '/^## /{p = ($0 == "## Rules")} p' ".claude/agents/junior-$pair.md")
+    b=$(awk '/^## /{p = ($0 == "## Rules")} p' ".claude/agents/senior-$pair.md")
+    if [[ -n $a && $a == "$b" ]]; then pass "shared rules identical: $pair"; else fail "shared rules identical: $pair"; fi
+  done
+}
+
+check_scripts() {
+  local f
+  for f in scripts/*.sh scripts/agents-workflow/*.sh; do
+    check "bash -n: $f" bash -n "$f"
+    if command -v shellcheck >/dev/null 2>&1; then
+      check "shellcheck: $f" shellcheck "$f"
+    fi
+  done
+  check "ticket.sh usage" bash -c 'scripts/ticket.sh help | grep -q "Usage: scripts/ticket.sh"'
+  check "ticket.sh rejects bad number" bash -c '! scripts/ticket.sh claim abc 2>/dev/null'
+  check "ticket.sh rejects bad milestone" bash -c '! scripts/ticket.sh pr-milestone 1 "not a dest" 2>/dev/null'
+}
+
+# The settings fragment is merged in, and a second install run changes nothing.
+check_settings() {
+  check "settings.json is valid JSON" jq -e . .claude/settings.json
+  check "settings: ticket.sh claim allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh claim:*)")' .claude/settings.json
+  check "settings: raw gh issue edit denied" jq -e '.permissions.deny | index("Bash(gh issue edit:*)")' .claude/settings.json
+  check "settings: gh pr merge denied" jq -e '.permissions.deny | index("Bash(gh pr merge:*)")' .claude/settings.json
+  check "settings: no duplicate allow rules" jq -e '(.permissions.allow | length) == (.permissions.allow | unique | length)' .claude/settings.json
+  check ".gitignore: managed block once" test "$(grep -c '^# >>> agents-workflow' .gitignore)" = 1
+
+  local before after
+  before=$(cat .claude/settings.json .gitignore | sha256sum)
+  scripts/agents-workflow/install.sh
+  after=$(cat .claude/settings.json .gitignore | sha256sum)
+  if [[ $before == "$after" ]]; then pass "install.sh is idempotent"; else fail "install.sh is idempotent"; fi
+}
+
+# Every relative Markdown link in the docs and rules points at a file.
+check_links() {
+  local file target path
+  while IFS= read -r file; do
+    while IFS= read -r target; do
+      path=${target%%#*}
+      [[ -z $path ]] && continue
+      if [[ -e "$(dirname "$file")/$path" ]]; then
+        pass "link: $file -> $path"
+      else
+        fail "link: $file -> $path"
+      fi
+    # Inline code spans hold examples, and `nnnn`/`<...>` mark template placeholders.
+    done < <(sed -E 's/`[^`]*`//g' "$file" | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\((.*)\)$/\1/' |
+      grep -vE '^(https?:|mailto:|#)' | grep -vE '<|nnnn' || true)
+  done < <(find "$1" .claude/rules -name '*.md')
+}

@@ -26,7 +26,10 @@
       requiredTools =
         pkgs: with pkgs; [
           copier
+          git
+          jq
           just
+          shellcheck
         ];
     in
     {
