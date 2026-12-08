@@ -48,6 +48,7 @@ existing repository) and `scripts/agents-workflow/install.sh`.
 | `.github/`                          | Task, bug, and planning issue templates, and the PR template                            |
 | `scripts/ticket.sh`                 | Every tracker write the agents make, one subcommand per step, so permissions can target each |
 | `scripts/ticket-graph.sh`           | The open issues as a JSON graph, which `orchestrate` builds its stacks from             |
+| `scripts/milestones.sh`             | Every milestone with its state and issue counts: a read-only lookup for the scout       |
 | `scripts/agents-workflow/`          | The settings fragment, the installer that merges it, and the label setup script         |
 | `.config/wt.toml`                   | Optional: a worktrunk `pre-merge` hook that runs the check command                      |
 

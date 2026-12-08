@@ -35,14 +35,14 @@ check_layout() {
     .github/ISSUE_TEMPLATE/{task,bug,planning}.md \
     .github/ISSUE_TEMPLATE/config.yml \
     .github/pull_request_template.md \
-    scripts/ticket.sh scripts/ticket-graph.sh \
+    scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh \
     scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore} \
     "$docs"/{workflow,planning,orchestrate,glossary}.md \
     "$docs"/{decisions,destinations}/README.md \
     .copier-answers.agents.yml; do
     check "exists: $f" test -f "$f"
   done
-  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh; do
+  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh; do
     check "executable: $f" test -x "$f"
   done
 }
@@ -94,6 +94,8 @@ check_scripts() {
   done
   check "ticket.sh usage" bash -c 'scripts/ticket.sh help | grep -q "Usage: scripts/ticket.sh"'
   check "ticket.sh rejects bad number" bash -c '! scripts/ticket.sh claim abc 2>/dev/null'
+  check "ticket.sh rejects bad tier" bash -c '! scripts/ticket.sh tier 1 middle 2>/dev/null'
+  check "ticket.sh edit rejects missing file" bash -c '! scripts/ticket.sh edit 1 /nonexistent 2>/dev/null'
   check "ticket.sh rejects bad milestone" bash -c '! scripts/ticket.sh pr-milestone 1 "not a dest" 2>/dev/null'
 }
 
@@ -101,6 +103,9 @@ check_scripts() {
 check_settings() {
   check "settings.json is valid JSON" jq -e . .claude/settings.json
   check "settings: ticket.sh claim allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh claim:*)")' .claude/settings.json
+  check "settings: ticket.sh tier allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh tier:*)")' .claude/settings.json
+  check "settings: ticket.sh edit asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh edit:*)")' .claude/settings.json
+  check "settings: milestones.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/milestones.sh)")' .claude/settings.json
   check "settings: raw gh issue edit denied" jq -e '.permissions.deny | index("Bash(gh issue edit:*)")' .claude/settings.json
   check "settings: gh pr merge denied" jq -e '.permissions.deny | index("Bash(gh pr merge:*)")' .claude/settings.json
   check "settings: no duplicate allow rules" jq -e '(.permissions.allow | length) == (.permissions.allow | unique | length)' .claude/settings.json

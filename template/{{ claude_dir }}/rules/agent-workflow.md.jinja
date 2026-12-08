@@ -8,7 +8,7 @@
 - Units of work are GitHub milestones, issues, and sub-issues in `{{ github_repo }}`. Status (Backlog, Ready, In progress, Done) follows from the issue: `status:ready` marks an approved ticket, the assignee is the claim, and a closed issue is Done. `workflow.md` has the table.
 - Issues are labelled `kind:task`, `kind:bug`, or `kind:planning`, and tasks carry `tier:junior` or `tier:senior`. Bugs are triaged in planning sessions. Commits for an issue carry `Refs #nn`. A PR that completes its ticket uses `Closes #nn` on its last commit and in its PR description; a PR that only part-completes it uses `Refs #nn` throughout.
 - Skills in `.claude/skills/` (`orchestrate`, `wrap-up`, `planning-session`, `execute-ticket`, `submit-ticket`, `triage-bugs`, `record-decision`, `restack-stack`) and agents in `.claude/agents/` (`junior-`/`senior-implementer`, `junior-`/`senior-reviewer`, `scout`) carry out this process. `/orchestrate` is the entry point.
-- Tracker writes go through `scripts/ticket.sh`; tracker reads for planning go through `scripts/ticket-graph.sh`. Raw `gh issue edit/close/comment` and `gh pr edit` are denied in `.claude/settings.json`.
+- Tracker writes go through `scripts/ticket.sh`; tracker reads for planning go through `scripts/ticket-graph.sh`. Raw `gh issue edit/close/comment` and `gh pr edit` are denied in `.claude/settings.json`. `ticket.sh edit <nn> <file>` replaces an issue body (read the current body first and write back the full text; it asks for approval), and `ticket.sh tier <nn> junior|senior` sets the tier label.
 - `{{ check_command }}` runs every check. Run it before you consider work done; implementers commit only after it passes.
 
 ## Git

@@ -11,7 +11,7 @@ A checklist for "Bugs" in `{{ docs_dir }}/workflow.md`. The outcomes, rules, and
 
 1. List them: `gh issue list --label kind:bug --state open --search "-label:status:ready"`. Take critical bugs first.
 2. Give each bug one outcome from "Bugs": Ready, Needs info, Blocked by an open question, or Closed.
-   - **Ready:** add a "Done when" checklist with a regression test (or a recorded waiver), links to decisions, and a tier. Set the milestone only if the bug blocks a destination.
+   - **Ready:** add a "Done when" checklist with a regression test (or a recorded waiver), links to decisions, and a tier. Set the milestone only if the bug blocks a destination. Write the full body, with the checklist added, to a file under `$TMPDIR` (read the current body first with `gh issue view <nn> --json body`) and run `scripts/ticket.sh edit <nn> <file>`, then `scripts/ticket.sh tier <nn> junior|senior`.
    - **Needs info:** write the question for the reporter to a file under `$TMPDIR`, then `scripts/ticket.sh comment <nn> <file>`.
    - **Blocked:** answer the question now, or open a `kind:planning` ticket and add a blocked-by link.
    - **Closed:** confirm with the user first. Then `scripts/ticket.sh close <nn> not-planned`, or `scripts/ticket.sh close <nn> duplicate <original>`, which also comments the link to the original.

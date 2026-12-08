@@ -19,6 +19,8 @@ Issues:
   ready <nn> [--critical]         Add status:ready (and priority:critical). Needs the user's approval.
   unready <nn>                    Remove status:ready, e.g. from a reopened bug.
   comment <nn> <body-file>        Comment the contents of <body-file>.
+  edit <nn> <body-file>           Replace the issue body with <body-file>. Needs the user's approval.
+  tier <nn> junior|senior         Set the tier label, replacing any other tier label.
   escalate <nn> <agent> <reason>  Record an escalation to tier:senior as a comment.
   promote <nn>                    Relabel tier:junior to tier:senior.
   needs-owner <nn> <body-file>    Comment <body-file> and add needs:owner.
@@ -85,6 +87,21 @@ comment)
   number "$1"
   body_file "$2"
   gh issue comment "$1" --body-file "$2"
+  ;;
+edit)
+  nargs 2 "$@"
+  number "$1"
+  body_file "$2"
+  gh issue edit "$1" --body-file "$2"
+  ;;
+tier)
+  nargs 2 "$@"
+  number "$1"
+  case $2 in
+  junior) gh issue edit "$1" --remove-label tier:senior --add-label tier:junior ;;
+  senior) gh issue edit "$1" --remove-label tier:junior --add-label tier:senior ;;
+  *) die "unknown tier: '$2' (junior or senior)" ;;
+  esac
   ;;
 escalate)
   nargs 3 "$@"
