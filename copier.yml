@@ -24,6 +24,7 @@ _skip_if_exists:
   - "{{ docs_dir }}/glossary.md"
   - "{{ docs_dir }}/decisions/README.md"
   - "{{ docs_dir }}/destinations/README.md"
+  - "{{ docs_dir }}/intents/README.md"
 
 _tasks:
   # The project is its own repository. In a directory that already is one (e.g.

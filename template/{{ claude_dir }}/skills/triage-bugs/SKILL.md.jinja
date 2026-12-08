@@ -14,7 +14,7 @@ A checklist for "Bugs" in `{{ docs_dir }}/workflow.md`. The outcomes, rules, and
    - **Ready:** add a "Done when" checklist with a regression test (or a recorded waiver), links to decisions, and a tier. Set the milestone only if the bug blocks a destination. Write the full body, with the checklist added, to a file under `$TMPDIR` (read the current body first with `gh issue view <nn> --json body`) and run `scripts/ticket.sh edit <nn> <file>`, then `scripts/ticket.sh tier <nn> junior|senior`.
    - **Needs info:** write the question for the reporter to a file under `$TMPDIR`, then `scripts/ticket.sh comment <nn> <file>`.
    - **Blocked:** answer the question now, or open a `kind:planning` ticket and add a blocked-by link.
-   - **Closed:** confirm with the user first. Then `scripts/ticket.sh close <nn> not-planned`, or `scripts/ticket.sh close <nn> duplicate <original>`, which also comments the link to the original.
+   - **Closed:** confirm with the user first. Then `scripts/ticket.sh close <nn> not-planned`, or `scripts/ticket.sh close <nn> duplicate <original>`, which also comments the link to the original. A bug that is really a new want gets an intent first (`capture-intent`, with the user as author, or the reporter if the user names them). Then write a comment naming the `INTnnnn` to a file under `$TMPDIR`, run `scripts/ticket.sh comment <nn> <file>`, and close it as not planned.
 3. Once the user approves a Ready bug, add `status:ready`, and `priority:critical` if it is critical: `scripts/ticket.sh ready <nn>`, or `scripts/ticket.sh ready <nn> --critical`.
 4. A reopened bug that still carries `status:ready` goes back to triage: remove the label with `scripts/ticket.sh unready <nn>`.
 

@@ -29,7 +29,7 @@ check_layout() {
   for f in \
     .claude/agents/{junior,senior}-{implementer,reviewer}.md \
     .claude/agents/scout.md \
-    .claude/skills/{orchestrate,execute-ticket,submit-ticket,restack-stack,wrap-up,triage-bugs,record-decision,planning-session}/SKILL.md \
+    .claude/skills/{orchestrate,execute-ticket,submit-ticket,restack-stack,wrap-up,triage-bugs,record-decision,planning-session,capture-intent}/SKILL.md \
     .claude/rules/agent-workflow.md \
     .claude/settings.json \
     .github/ISSUE_TEMPLATE/{task,bug,planning}.md \
@@ -38,7 +38,7 @@ check_layout() {
     scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh \
     scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore} \
     "$docs"/{workflow,planning,orchestrate,glossary}.md \
-    "$docs"/{decisions,destinations}/README.md \
+    "$docs"/{decisions,destinations,intents}/README.md \
     .copier-answers.agents.yml; do
     check "exists: $f" test -f "$f"
   done
@@ -116,6 +116,21 @@ check_settings() {
   scripts/agents-workflow/install.sh
   after=$(cat .claude/settings.json .gitignore | sha256sum)
   if [[ $before == "$after" ]]; then pass "install.sh is idempotent"; else fail "install.sh is idempotent"; fi
+}
+
+# The intent template in planning.md and the sections capture-intent asks about
+# stay in sync, and the agents that handle intents know their ID.
+check_intents() {
+  local docs=$1 section
+  for section in 'Problem' 'Proposed outcome' 'Affected users and systems' 'Constraints' 'Open questions'; do
+    check "intent template has: $section" grep -qx "## $section" "$docs/planning.md"
+    check "capture-intent asks for: $section" grep -qF -- "- **$section:**" .claude/skills/capture-intent/SKILL.md
+  done
+  check "destination template has Intents line" grep -q '^Intents: ' "$docs/planning.md"
+  check "scout finds the next INTnnnn" grep -q "$docs/intents/INT\*" .claude/agents/scout.md
+  check "planning-session reviews draft intents" grep -qF "$docs/intents/INT*.md" .claude/skills/planning-session/SKILL.md
+  check "senior-reviewer checks intents" grep -q 'Intents:' .claude/agents/senior-reviewer.md
+  check "rules list capture-intent" grep -q 'capture-intent' .claude/rules/agent-workflow.md
 }
 
 # Every relative Markdown link in the docs and rules points at a file.

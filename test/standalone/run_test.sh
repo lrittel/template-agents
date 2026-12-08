@@ -10,6 +10,7 @@ check_shared_rules
 check_scripts
 check_settings
 check_links "$docs"
+check_intents "$docs"
 
 check "git repository initialised" git rev-parse --is-inside-work-tree
 check "trunk is main" test "$(git symbolic-ref --short HEAD)" = main

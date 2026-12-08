@@ -12,6 +12,7 @@ check_shared_rules
 check_scripts
 check_settings
 check_links "$docs"
+check_intents "$docs"
 
 # Both templates keep their own answers file, so each can be updated alone.
 check "template-python answers kept" grep -q 'template-python' .copier-answers.yml

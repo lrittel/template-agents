@@ -58,7 +58,7 @@ Bugs are filed with the [Bug issue template]({{ root }}.github/ISSUE_TEMPLATE/bu
 - **Ready:** the bug is reproduced and the fix is clear. The issue becomes a ticket: add a "Done when" checklist, a tier, links to any decisions, and, once you approve it, `status:ready`. Add a destination only if the bug blocks one. A fix that needs several tickets becomes a slice.
 - **Needs info:** the bug can't be reproduced yet. It stays in Backlog with a comment asking the reporter for what's missing.
 - **Blocked by an open question:** the fix depends on an open question. Answer it in a planning session, or open a `kind:planning` ticket for it and add a blocked-by link to that.
-- **Closed:** the bug is out of scope or a duplicate. Close it as "not planned" or as a duplicate, linking the original.
+- **Closed:** the bug is out of scope or a duplicate. Close it as "not planned" or as a duplicate, linking the original. A "bug" that is really a new want (the software works as built, but not as needed) is captured as an [intent](planning.md#intents) with `capture-intent`, and closed as not planned with a comment naming the `INTnnnn`.
 
 Triage starts with the Backlog bugs at the beginning of every planning session.
 
@@ -79,12 +79,13 @@ Before the repository is made public, add a private route for security reports, 
 
 ## Planning sessions
 
-A planning session is you and an agent working out scope. It decides which tickets exist, which questions are open, and which tickets are Ready.
+A planning session is you and an agent working out scope. It decides which intents are taken on, which tickets exist, which questions are open, and which tickets are Ready.
 
+- Wants are captured as [intents](planning.md#intents) first, with `capture-intent`, at any time. A planning session goes through the draft intents after bug triage, and accepts each into a destination, rejects it, or leaves it as a draft.
 - A planning session claims its planning ticket the same way an execution session claims a ticket. See [Planning tickets](planning.md#planning-tickets).
 - The agent adds `status:ready` to a ticket once you approve it in the session, and not before.
 - Open questions and decisions are updated on the destination page in the same session.
-- New destinations are created in the session too, once you approve their goal, following [Creating a destination](planning.md#creating-a-destination).
+- New destinations are created in the session too, from accepted intents, once you approve their goal, following [Creating a destination](planning.md#creating-a-destination).
 
 ## Execution sessions
 
@@ -185,7 +186,7 @@ An ADR is final once it reaches `{{ trunk_branch }}`. Until then it is still und
 
 ## Links
 
-Between docs pages, use relative Markdown links to the file, such as `[ADR0003](decisions/ADR0003-csv-output.md)`. In issues and PRs, write the bare ID (`ADR0003`, `DEST0002`): `scripts/ticket-graph.sh` picks IDs up from there.
+Between docs pages, use relative Markdown links to the file, such as `[ADR0003](decisions/ADR0003-csv-output.md)` or `[INT0002](intents/INT0002-export-reports.md)`. In issues and PRs, write the bare ID (`ADR0003`, `DEST0002`): `scripts/ticket-graph.sh` picks IDs up from there. Tickets don't name intents: they name their destination, which links its intents.
 
 ## Scope changes
 

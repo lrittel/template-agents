@@ -41,10 +41,10 @@ existing repository) and `scripts/agents-workflow/install.sh`.
 | Path                                | What                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------- |
 | `.claude/agents/`                   | `junior-`/`senior-implementer`, `junior-`/`senior-reviewer`, `scout`                    |
-| `.claude/skills/`                   | `orchestrate` (entry point), `execute-ticket`, `submit-ticket`, `restack-stack`, `planning-session`, `triage-bugs`, `record-decision`, `wrap-up` |
+| `.claude/skills/`                   | `orchestrate` (entry point), `execute-ticket`, `submit-ticket`, `restack-stack`, `planning-session`, `capture-intent`, `triage-bugs`, `record-decision`, `wrap-up` |
 | `.claude/rules/agent-workflow.md`   | The process rules. Claude Code loads rule files at session start, next to `CLAUDE.md`   |
 | `CLAUDE.md`                         | Optional (`generate_claude_md`): a starter for the project's layout, commands, and conventions |
-| `<docs_dir>/`                       | `workflow.md`, `planning.md`, `orchestrate.md`, `glossary.md`, `decisions/`, `destinations/` |
+| `<docs_dir>/`                       | `workflow.md`, `planning.md`, `orchestrate.md`, `glossary.md`, `intents/`, `decisions/`, `destinations/` |
 | `.github/`                          | Task, bug, and planning issue templates, and the PR template                            |
 | `scripts/ticket.sh`                 | Every tracker write the agents make, one subcommand per step, so permissions can target each |
 | `scripts/ticket-graph.sh`           | The open issues as a JSON graph, which `orchestrate` builds its stacks from             |

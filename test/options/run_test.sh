@@ -12,6 +12,7 @@ check_shared_rules
 check_scripts
 check_settings
 check_links "$docs"
+check_intents "$docs"
 
 check "trunk is develop" test "$(git symbolic-ref --short HEAD)" = develop
 check "skills use the trunk" grep -q 'pr-base <number> develop' .claude/skills/restack-stack/SKILL.md

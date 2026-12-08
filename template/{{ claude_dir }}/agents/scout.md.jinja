@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Read-only lookups for {{ project_name }} that need no judgment - the state of the tracker and the branch stack when a session resumes, the ticket graph, the next free DESTnnnn or ADRnnnn ID, and where a term, ADR, or symbol is used. Returns a compact summary. Never edits, comments, or labels.
+description: Read-only lookups for {{ project_name }} that need no judgment - the state of the tracker and the branch stack when a session resumes, the ticket graph, the next free DESTnnnn, ADRnnnn, or INTnnnn ID, and where a term, ADR, intent, or symbol is used. Returns a compact summary. Never edits, comments, or labels.
 tools: Read, Glob, Grep, Bash
 model: haiku
 effort: low
@@ -38,12 +38,17 @@ When asked for the ticket graph, run `scripts/ticket-graph.sh`. It prints every 
 
 ## Next ID
 
-When asked for the next `DESTnnnn` or `ADRnnnn`, take the highest ID across all sources and add one.
+When asked for the next `DESTnnnn`, `ADRnnnn`, or `INTnnnn`, take the highest ID across all sources and add one.
 
 - Destinations: the milestone titles (`scripts/milestones.sh`, the title is the part before the first ` | `) and the files in `{{ docs_dir }}/destinations/`.
 - Decisions: the files in `{{ docs_dir }}/decisions/`, plus those on other local and remote branches (`git log --all --name-only --format= -- '{{ docs_dir }}/decisions/ADR*'`), because parallel planning branches can take the same number.
+- Intents: the files in `{{ docs_dir }}/intents/`, plus those on other local and remote branches (`git log --all --name-only --format= -- '{{ docs_dir }}/intents/INT*'`), for the same reason.
 
 Report the ID and the source of the highest one.
+
+## Overlapping intents
+
+When asked whether an intent or destination already covers a want, search the `Draft` and `Accepted` intents in `{{ docs_dir }}/intents/` and the `Open` destinations in `{{ docs_dir }}/destinations/` for its key terms. Report each match by ID, title, status, and the line that matched. Do not judge whether it is the same want.
 
 ## Report (under ~30 lines)
 
