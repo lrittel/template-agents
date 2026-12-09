@@ -40,15 +40,17 @@ When asked for the ticket graph, run `scripts/ticket-graph.sh`. It prints every 
 
 When asked for the next `DESTnnnn`, `ADRnnnn`, or `INTnnnn`, take the highest ID across all sources and add one.
 
-- Destinations: the milestone titles (`scripts/milestones.sh`, the title is the part before the first ` | `) and the files in `{{ docs_dir }}/destinations/`.
-- Decisions: the files in `{{ docs_dir }}/decisions/`, plus those on other local and remote branches (`git log --all --name-only --format= -- '{{ docs_dir }}/decisions/ADR*'`), because parallel planning branches can take the same number.
-- Intents: the files in `{{ docs_dir }}/intents/`, plus those on other local and remote branches (`git log --all --name-only --format= -- '{{ docs_dir }}/intents/INT*'`), for the same reason.
+Each kind sits in one subfolder per state (`{{ docs_dir }}/decisions/accepted/`, `destinations/open/`, `intents/draft/`, ...), so look in all of them.
+
+- Destinations: the milestone titles (`scripts/milestones.sh`, the title is the part before the first ` | `) and the files in every folder under `{{ docs_dir }}/destinations/`.
+- Decisions: the files in every folder under `{{ docs_dir }}/decisions/`, plus those on other local and remote branches (`git log --all --name-only --format= -- '{{ docs_dir }}/decisions/*/ADR*'`), because parallel planning branches can take the same number.
+- Intents: the files in every folder under `{{ docs_dir }}/intents/`, plus those on other local and remote branches (`git log --all --name-only --format= -- '{{ docs_dir }}/intents/*/INT*'`), for the same reason.
 
 Report the ID and the source of the highest one.
 
 ## Overlapping intents
 
-When asked whether an intent or destination already covers a want, search the `Draft` and `Accepted` intents in `{{ docs_dir }}/intents/` and the `Open` destinations in `{{ docs_dir }}/destinations/` for its key terms. Report each match by ID, title, status, and the line that matched. Do not judge whether it is the same want.
+When asked whether an intent or destination already covers a want, search the intents in `{{ docs_dir }}/intents/draft/` and `intents/accepted/`, and the destinations in `{{ docs_dir }}/destinations/open/`, for its key terms. Report each match by ID, title, status, and the line that matched. Do not judge whether it is the same want.
 
 ## Report (under ~30 lines)
 

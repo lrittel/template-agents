@@ -9,6 +9,7 @@ check_frontmatter
 check_shared_rules
 check_scripts
 check_settings
+check_move_doc "$docs"
 check_links "$docs"
 check_intents "$docs"
 

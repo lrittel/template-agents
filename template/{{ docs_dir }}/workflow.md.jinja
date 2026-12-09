@@ -159,12 +159,12 @@ Planning tickets have no tier. They run in a planning session, on the session's 
 
 Write an ADR in [Decisions](decisions/README.md) when a choice is hard to reverse or cuts across the project, or when it resolves an open question. Small choices stay in the PR or ticket.
 
-IDs are `ADRnnnn`, numbered in order and never reused. Filenames are the ID plus a slug, `ADRnnnn-title.md`, and every ADR sits directly in `decisions/`, whatever its status, so links to it never break. Parallel planning branches can take the same number: `scout` checks every branch for the next free ID. Template:
+IDs are `ADRnnnn`, numbered in order and never reused. Filenames are the ID plus a slug, `ADRnnnn-title.md`, and each ADR sits in the folder for its status: `decisions/proposed/`, `accepted/`, `superseded/`, or `rejected/` (see [State folders](planning.md#state-folders)). Parallel planning branches can take the same number: `scout` checks every branch for the next free ID. Template:
 
 ```markdown
 # ADRnnnn: <Title>
 
-Status: Proposed | Accepted | Superseded by [ADRnnnn](ADRnnnn-<slug>.md) | Rejected
+Status: Proposed | Accepted | Superseded by [ADRnnnn](../accepted/ADRnnnn-<slug>.md) | Rejected
 Date: YYYY-MM-DD
 Question: <Link to the open question on the destination page, if any.>
 Issue: <Link to the planning ticket, if any.>
@@ -180,13 +180,13 @@ Issue: <Link to the planning ticket, if any.>
 <Options that were rejected, and why. This stops them coming back unnoticed.>
 ```
 
-Statuses move from Proposed to Accepted once settled. A later ADR that replaces one marks it Superseded and links forward. A rejected option becomes an ADR with status Rejected, so it is not proposed again by accident.
+An ADR starts in `proposed/`, or in `accepted/` when the session that writes it also settles it. It moves from Proposed to Accepted once settled. A later ADR that replaces one supersedes it, and the old one links forward. A rejected option becomes an ADR with status Rejected, so it is not proposed again by accident. Every status change runs `scripts/move-doc.sh`, which moves the file and sets the `Status:` line.
 
 An ADR is final once it reaches `{{ trunk_branch }}`. Until then it is still under review, so it can be changed or dropped: edit its content, or delete its file, on the branch that carries it.
 
 ## Links
 
-Between docs pages, use relative Markdown links to the file, such as `[ADR0003](decisions/ADR0003-csv-output.md)` or `[INT0002](intents/INT0002-export-reports.md)`. In issues and PRs, write the bare ID (`ADR0003`, `DEST0002`): `scripts/ticket-graph.sh` picks IDs up from there. Tickets don't name intents: they name their destination, which links its intents.
+Between docs pages, use relative Markdown links to the file, such as `[ADR0003](decisions/accepted/ADR0003-csv-output.md)` or `[INT0002](intents/accepted/INT0002-export-reports.md)`. Intents, destinations, and decisions move between [state folders](planning.md#state-folders), and `scripts/move-doc.sh` rewrites the links to them when they do. In issues and PRs, write the bare ID (`ADR0003`, `DEST0002`): `scripts/ticket-graph.sh` picks IDs up from there, and it stays valid when the file moves. Tickets don't name intents: they name their destination, which links its intents.
 
 ## Scope changes
 

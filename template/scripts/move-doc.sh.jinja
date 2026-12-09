@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Moves an intent, decision, or destination page to the folder for its new
+# state, sets its Status line, and rewrites every relative Markdown link to it,
+# so links keep working after the move:
+#
+#   scripts/move-doc.sh <ID> <state> [<detail>]
+#
+#   INTnnnn   draft | accepted | rejected | superseded
+#   ADRnnnn   proposed | accepted | rejected | superseded
+#   DESTnnnn  open | reached | cancelled
+#
+# <detail> is the superseding ID for `superseded` (required), or a one-line
+# reason for `rejected` (optional). Only files change: review and commit them.
+#
+# Managed by template-agents (copier); local changes are merged on `copier update`.
+set -euo pipefail
+
+docs='{{ docs_dir }}'
+{% raw %}
+usage() {
+  sed -n '6,13p' "$0" | sed -E 's/^# ?//'
+  exit "${1:-0}"
+}
+die() {
+  echo "move-doc: $*" >&2
+  exit 1
+}
+
+# The folder that holds an ID's kind, and the states that kind has.
+kind_of() {
+  case $1 in
+    ADR[0-9][0-9][0-9][0-9]) echo decisions ;;
+    DEST[0-9][0-9][0-9][0-9]) echo destinations ;;
+    INT[0-9][0-9][0-9][0-9]) echo intents ;;
+    *) die "not an ADRnnnn, DESTnnnn, or INTnnnn ID: $1" ;;
+  esac
+}
+states_of() {
+  case $1 in
+    decisions) echo "proposed accepted rejected superseded" ;;
+    destinations) echo "open reached cancelled" ;;
+    intents) echo "draft accepted rejected superseded" ;;
+  esac
+}
+
+# The one file for an ID, in whichever state folder it is.
+find_doc() {
+  local kind matches
+  kind=$(kind_of "$1")
+  shopt -s nullglob
+  matches=("$docs/$kind"/*/"$1"-*.md)
+  shopt -u nullglob
+  [[ ${#matches[@]} -eq 1 ]] || die "expected one file for $1 in $docs/$kind/*/, found ${#matches[@]}"
+  echo "${matches[0]}"
+}
+
+# The relative path from directory $1 to file $2. Both are relative to the
+# repository root, without `.` or `..` segments.
+relpath() {
+  local from=$1 to=$2 up="" i=0 j
+  local -a f=() t=()
+  [[ $from == . ]] && from=""
+  [[ -n $from ]] && IFS=/ read -r -a f <<<"$from"
+  IFS=/ read -r -a t <<<"$to"
+  while ((i < ${#f[@]} && i < ${#t[@]} - 1)) && [[ ${f[i]} == "${t[i]}" ]]; do
+    i=$((i + 1))
+  done
+  for ((j = i; j < ${#f[@]}; j++)); do up+="../"; done
+  printf '%s%s\n' "$up" "$(IFS=/ && echo "${t[*]:i}")"
+}
+
+# Runs the command after $1 as a filter over file $1, and replaces the file
+# with its output if that differs. Returns 0 when the file changed.
+filter_file() {
+  local file=$1 tmp
+  shift
+  tmp=$(mktemp)
+  "$@" <"$file" >"$tmp"
+  if cmp -s "$tmp" "$file"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  cat "$tmp" >"$file"
+  rm -f "$tmp"
+}
+
+# Sets the first Status line to $status, written literally (no sed escaping).
+set_status() {
+  local line done_status=0
+  while IFS= read -r line || [[ -n $line ]]; do
+    if ((done_status == 0)) && [[ $line == Status:* ]]; then
+      printf 'Status: %s\n' "$status"
+      done_status=1
+    else
+      printf '%s\n' "$line"
+    fi
+  done
+}
+
+case ${1:-} in -h | --help | help | "") usage 0 ;; esac
+[[ $# -ge 2 && $# -le 3 ]] || usage 1
+id=$1 state=$2 detail=${3:-}
+
+cd "$(git rev-parse --show-toplevel)"
+
+kind=$(kind_of "$id")
+states=$(states_of "$kind")
+[[ " $states " == *" $state "* ]] || die "$kind have no state '$state' (one of: $states)"
+
+src=$(find_doc "$id")
+name=${src##*/}
+old_dir=${src%/*}
+old_state=${old_dir##*/}
+new_dir=$docs/$kind/$state
+dst=$new_dir/$name
+[[ $old_dir != "$new_dir" ]] || die "$id is already in $new_dir"
+grep -q '^Status:' "$src" || die "$src has no Status: line"
+
+# The new Status line.
+case $state in
+  superseded)
+    [[ -n $detail ]] || die "superseded needs the ID that supersedes $id"
+    [[ $(kind_of "$detail") == "$kind" ]] || die "$detail is not of the same kind as $id"
+    by=$(find_doc "$detail")
+    status="Superseded by [$detail]($(relpath "$new_dir" "$by"))"
+    ;;
+  rejected) status="Rejected${detail:+: $detail}" ;;
+  *)
+    [[ -z $detail ]] || die "state '$state' takes no detail"
+    status="$(printf %s "${state:0:1}" | tr '[:lower:]' '[:upper:]')${state:1}"
+    ;;
+esac
+
+# Move it. A file not yet in git (a page written in this session) moves with mv.
+mkdir -p "$new_dir"
+if git ls-files --error-unmatch -- "$src" >/dev/null 2>&1; then
+  git mv -- "$src" "$dst"
+else
+  mv -- "$src" "$dst"
+fi
+
+filter_file "$dst" set_status || true
+
+# Links from the moved page into its old folder (a bare file name) now need to
+# go up and back down. Every other link of the page keeps working, because all
+# state folders sit at the same depth.
+filter_file "$dst" sed -E "s|\]\(([^/):#][^/):]*)\)|](../$old_state/\1)|g" || true
+
+# Links to the moved page, from every Markdown file in the repository: any
+# target ending in its file name (and an optional #anchor) gets the new path.
+name_re=${name//./\\.}
+changed=()
+while IFS= read -r -d '' f; do
+  [[ -f $f && ! -L $f ]] || continue
+  grep -qF "$name" "$f" || continue
+  rel=$(relpath "$(dirname "$f")" "$dst")
+  if filter_file "$f" sed -E "s|\]\(([^)]*/)?$name_re|]($rel|g"; then
+    changed+=("$f")
+  fi
+done < <(git ls-files -z -co --exclude-standard -- '*.md')
+
+echo "moved $src -> $dst"
+echo "Status: $status"
+if ((${#changed[@]} > 0)); then
+  echo "rewrote links in ${#changed[@]} file(s):"
+  printf '  %s\n' "${changed[@]}"
+else
+  echo "no links to rewrite"
+fi
+{%- endraw %}

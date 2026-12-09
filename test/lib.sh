@@ -39,10 +39,14 @@ check_layout() {
     scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore} \
     "$docs"/{workflow,planning,orchestrate,glossary}.md \
     "$docs"/{decisions,destinations,intents}/README.md \
+    "$docs"/decisions/{proposed,accepted,superseded,rejected}/README.md \
+    "$docs"/destinations/{open,reached,cancelled}/README.md \
+    "$docs"/intents/{draft,accepted,rejected,superseded}/README.md \
+    scripts/move-doc.sh \
     .copier-answers.agents.yml; do
     check "exists: $f" test -f "$f"
   done
-  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh; do
+  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/move-doc.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh; do
     check "executable: $f" test -x "$f"
   done
 }
@@ -50,8 +54,9 @@ check_layout() {
 # Nothing copier should have rendered is left as raw Jinja, in the files this
 # template owns. .config/wt.toml is excluded: worktrunk's own `{{ repo_path }}`
 # is meant to survive. Other templates' files (GitHub Actions' `${{ }}`) too.
+# Bash's `${#array[@]}` is not a Jinja comment.
 check_rendered() {
-  if grep -rnE '\{\{|\{%|\{#' .claude/agents .claude/skills .claude/rules \
+  if grep -rnE '\{\{|\{%|(^|[^$])\{#' .claude/agents .claude/skills .claude/rules \
     .github/ISSUE_TEMPLATE .github/pull_request_template.md scripts "$1"; then
     fail "no unrendered Jinja"
   else
@@ -106,6 +111,7 @@ check_settings() {
   check "settings: ticket.sh tier allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh tier:*)")' .claude/settings.json
   check "settings: ticket.sh edit asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh edit:*)")' .claude/settings.json
   check "settings: milestones.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/milestones.sh)")' .claude/settings.json
+  check "settings: move-doc.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/move-doc.sh:*)")' .claude/settings.json
   check "settings: raw gh issue edit denied" jq -e '.permissions.deny | index("Bash(gh issue edit:*)")' .claude/settings.json
   check "settings: gh pr merge denied" jq -e '.permissions.deny | index("Bash(gh pr merge:*)")' .claude/settings.json
   check "settings: no duplicate allow rules" jq -e '(.permissions.allow | length) == (.permissions.allow | unique | length)' .claude/settings.json
@@ -127,10 +133,49 @@ check_intents() {
     check "capture-intent asks for: $section" grep -qF -- "- **$section:**" .claude/skills/capture-intent/SKILL.md
   done
   check "destination template has Intents line" grep -q '^Intents: ' "$docs/planning.md"
-  check "scout finds the next INTnnnn" grep -q "$docs/intents/INT\*" .claude/agents/scout.md
-  check "planning-session reviews draft intents" grep -qF "$docs/intents/INT*.md" .claude/skills/planning-session/SKILL.md
+  check "scout finds the next INTnnnn" grep -qF "$docs/intents/*/INT*" .claude/agents/scout.md
+  check "planning-session reviews draft intents" grep -qF "ls $docs/intents/draft/" .claude/skills/planning-session/SKILL.md
   check "senior-reviewer checks intents" grep -q 'Intents:' .claude/agents/senior-reviewer.md
   check "rules list capture-intent" grep -q 'capture-intent' .claude/rules/agent-workflow.md
+}
+
+# move-doc.sh moves pages between state folders and keeps the links to them
+# working. Writes fixture pages into the generated project: run it before
+# check_links, which then also checks the rewritten links.
+check_move_doc() {
+  local docs=$1
+  local adr1=$docs/decisions/proposed/ADR9001-first.md
+  local adr2=$docs/decisions/proposed/ADR9002-second.md
+  local dest=$docs/destinations/open/DEST9001-goal.md
+  local int=$docs/intents/draft/INT9001-want.md
+
+  printf '# ADR9001\n\nStatus: Proposed\nQuestion: [DEST9001](../../destinations/open/DEST9001-goal.md)\nSee [ADR9002](ADR9002-second.md#context).\n' >"$adr1"
+  printf '# ADR9002\n\nStatus: Proposed\n\n## Context\n' >"$adr2"
+  printf '# DEST9001\n\nStatus: Open\nIntents: [INT9001](../../intents/draft/INT9001-want.md)\n\n- [ADR9001](../../decisions/proposed/ADR9001-first.md#decision): x.\n' >"$dest"
+  printf '# INT9001\n\nStatus: Draft\nDestination: [DEST9001](../../destinations/open/DEST9001-goal.md)\n' >"$int"
+  printf 'Root link: [ADR9001](%s).\n' "$adr1" >MOVE-DOC-FIXTURE.md
+
+  check "move-doc: accept an ADR" scripts/move-doc.sh ADR9001 accepted
+  check "move-doc: ADR moved" test -f "$docs/decisions/accepted/ADR9001-first.md" -a ! -e "$adr1"
+  check "move-doc: Status set" grep -qx 'Status: Accepted' "$docs/decisions/accepted/ADR9001-first.md"
+  check "move-doc: incoming link rewritten, anchor kept" grep -qF '](../../decisions/accepted/ADR9001-first.md#decision)' "$dest"
+  check "move-doc: link from repo root rewritten" grep -qF "]($docs/decisions/accepted/ADR9001-first.md)" MOVE-DOC-FIXTURE.md
+  check "move-doc: link into the old folder kept working" grep -qF '](../proposed/ADR9002-second.md#context)' "$docs/decisions/accepted/ADR9001-first.md"
+
+  check "move-doc: supersede an ADR" scripts/move-doc.sh ADR9002 superseded ADR9001
+  check "move-doc: Superseded by links forward" grep -qxF 'Status: Superseded by [ADR9001](../accepted/ADR9001-first.md)' "$docs/decisions/superseded/ADR9002-second.md"
+  check "move-doc: link to superseded ADR rewritten" grep -qF '](../superseded/ADR9002-second.md#context)' "$docs/decisions/accepted/ADR9001-first.md"
+
+  check "move-doc: reject an intent with a reason" scripts/move-doc.sh INT9001 rejected "covered elsewhere"
+  check "move-doc: rejection reason kept" grep -qx 'Status: Rejected: covered elsewhere' "$docs/intents/rejected/INT9001-want.md"
+  check "move-doc: reach a destination" scripts/move-doc.sh DEST9001 reached
+  check "move-doc: links to the moved destination rewritten" grep -qF '](../../destinations/reached/DEST9001-goal.md)' "$docs/intents/rejected/INT9001-want.md"
+
+  check "move-doc: rejects a state the kind lacks" bash -c '! scripts/move-doc.sh DEST9001 accepted 2>/dev/null'
+  check "move-doc: rejects an unknown ID" bash -c '! scripts/move-doc.sh ADR9999 accepted 2>/dev/null'
+  check "move-doc: rejects a malformed ID" bash -c '! scripts/move-doc.sh XYZ1 accepted 2>/dev/null'
+  check "move-doc: superseded needs an ID" bash -c '! scripts/move-doc.sh ADR9001 superseded 2>/dev/null'
+  rm -f MOVE-DOC-FIXTURE.md
 }
 
 # Every relative Markdown link in the docs and rules points at a file.

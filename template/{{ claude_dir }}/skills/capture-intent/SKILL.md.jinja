@@ -9,7 +9,7 @@ The source of truth is "Intents" in `{{ docs_dir }}/planning.md`, which holds th
 
 You are an analyst, not a designer. The intent records what the author wants and why, in their words. How to build it is decided later, in a planning session.
 
-1. **Check for overlap.** Ask `scout` whether an intent or destination already covers the want: draft or accepted intents in `{{ docs_dir }}/intents/`, and open destinations in `{{ docs_dir }}/destinations/`. If one does, show it to the user and ask whether to add to that draft, capture a new intent that supersedes it, or stop.
+1. **Check for overlap.** Ask `scout` whether an intent or destination already covers the want: intents in `{{ docs_dir }}/intents/draft/` and `intents/accepted/`, and destinations in `{{ docs_dir }}/destinations/open/`. If one does, show it to the user and ask whether to add to that draft, capture a new intent that supersedes it, or stop. Superseding happens once the new intent is accepted, in a planning session, not here.
 2. **Interview.** Ask one question at a time, and go on until every section of the template has an answer or an open question:
    - **Problem:** what is wrong or missing today, for whom, and why now.
    - **Proposed outcome:** what is different once it is done. How will they tell it worked?
@@ -19,7 +19,7 @@ You are an analyst, not a designer. The intent records what the author wants and
 
    Ask about what they leave out, but don't propose solutions. When they describe a solution, ask what problem it solves, and record the problem. Keep the solution under *Proposed outcome* only if they insist on it, and say so there.
 3. **Next ID.** Ask `scout` for the next `INTnnnn`.
-4. **Write it.** Create `{{ docs_dir }}/intents/INTnnnn-<slug>.md` from the template, with `Status: Draft`, the author, today's date, and an empty `Destination:` line. Use the author's terms. Where you paraphrased, check the wording with them. Anything not settled goes under *Open questions*, not into a guess.
+4. **Write it.** Create `{{ docs_dir }}/intents/draft/INTnnnn-<slug>.md` from the template, with `Status: Draft`, the author, today's date, and an empty `Destination:` line. Use the author's terms. Where you paraphrased, check the wording with them. Anything not settled goes under *Open questions*, not into a guess.
 5. **Approve.** Show the user the file and ask them to correct it. Repeat until they approve it.
 6. **Commit** once the user approves: stage the file and commit it as `docs(project): add INTnnnn <title>`.
 

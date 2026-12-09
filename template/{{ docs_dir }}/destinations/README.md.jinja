@@ -1,7 +1,5 @@
 # Destinations
 
-The goals {{ project_name }} is working toward, one page per GitHub milestone. Each destination has an ID (`DESTnnnn`) and a milestone titled with that ID and its name. Its page holds the goal, non-goals, gates, open questions, and the decisions it depends on. The model is described in [Planning](../planning.md).
+The goals {{ project_name }} is working toward, one page per GitHub milestone. Each destination has an ID (`DESTnnnn`) and a milestone titled with that ID and its name. Its page holds the goal, non-goals, constraints, gates, open questions, and the decisions it depends on. The model is described in [Planning](../planning.md).
 
-Pages are named `DESTnnnn-<slug>.md`, and all of them sit in this folder; a destination's state is its `Status:` line (Open, Reached, or Cancelled).
-
-To list them by status: `grep -H '^Status:' DEST*.md`.
+Pages are named `DESTnnnn-<slug>.md`. Each sits in the folder for its state: [open](open/README.md), [reached](reached/README.md), or [cancelled](cancelled/README.md). `scripts/move-doc.sh` moves a page when its state changes, and fixes the links to it.

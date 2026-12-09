@@ -72,7 +72,7 @@ docs_dir:
     live? Inside `docs/`, mkdocs renders them too.
   default: docs/project
   validator: >-
-    {% if docs_dir.startswith('/') or docs_dir.endswith('/') or '..' in docs_dir %}Use a relative path without leading or trailing slash.{% endif %}
+    {% if docs_dir.startswith('/') or docs_dir.endswith('/') or '..' in docs_dir %}Use a relative path without leading or trailing slash.{% elif "'" in docs_dir %}The path must not contain a single quote.{% endif %}
 
 check_command:
   type: str

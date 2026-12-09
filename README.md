@@ -44,11 +44,12 @@ existing repository) and `scripts/agents-workflow/install.sh`.
 | `.claude/skills/`                   | `orchestrate` (entry point), `execute-ticket`, `submit-ticket`, `restack-stack`, `planning-session`, `capture-intent`, `triage-bugs`, `record-decision`, `wrap-up` |
 | `.claude/rules/agent-workflow.md`   | The process rules. Claude Code loads rule files at session start, next to `CLAUDE.md`   |
 | `CLAUDE.md`                         | Optional (`generate_claude_md`): a starter for the project's layout, commands, and conventions |
-| `<docs_dir>/`                       | `workflow.md`, `planning.md`, `orchestrate.md`, `glossary.md`, `intents/`, `decisions/`, `destinations/` |
+| `<docs_dir>/`                       | `workflow.md`, `planning.md`, `orchestrate.md`, `glossary.md`, and `intents/`, `decisions/`, `destinations/` with one folder per state |
 | `.github/`                          | Task, bug, and planning issue templates, and the PR template                            |
 | `scripts/ticket.sh`                 | Every tracker write the agents make, one subcommand per step, so permissions can target each |
 | `scripts/ticket-graph.sh`           | The open issues as a JSON graph, which `orchestrate` builds its stacks from             |
 | `scripts/milestones.sh`             | Every milestone with its state and issue counts: a read-only lookup for the scout       |
+| `scripts/move-doc.sh`               | Moves an intent, destination, or ADR to its new state folder, and rewrites the links to it |
 | `scripts/agents-workflow/`          | The settings fragment, the installer that merges it, and the label setup script         |
 | `.config/wt.toml`                   | Optional: a worktrunk `pre-merge` hook that runs the check command                      |
 

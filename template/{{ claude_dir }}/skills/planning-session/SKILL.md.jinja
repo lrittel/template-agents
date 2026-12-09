@@ -10,14 +10,15 @@ The source of truth is `{{ docs_dir }}/planning.md` and the "Planning sessions" 
 1. **Claim the planning ticket** the same way as any ticket: `scripts/ticket.sh claim <nn>`.
 2. **Triage Backlog bugs first.** Every planning session starts with them. Use the `triage-bugs` skill.
    Then list what waits on the user: `gh issue list --label needs:owner --state open`. Go through the items with the user, and move expensive questions from tickets onto their destination pages.
-3. **Review draft intents.** List them: `grep -l '^Status: Draft' {{ docs_dir }}/intents/INT*.md`. Go through each with the user, and settle it one of these ways, following "Intents" in `{{ docs_dir }}/planning.md`:
+3. **Review draft intents.** List them: `ls {{ docs_dir }}/intents/draft/`. Go through each with the user, and settle it one of these ways, following "Intents" in `{{ docs_dir }}/planning.md`. Every state change runs `scripts/move-doc.sh`, which moves the file and fixes the links to it:
    - **New destination:** go on with step 4.
-   - **Existing destination:** add it to that destination's page (`Intents:`, *Constraints*, *Open questions*), and accept it in the same commit.
-   - **Rejected:** set `Status: Rejected: <reason>` once the user confirms, and commit it.
+   - **Existing destination:** add it to that destination's page (`Intents:`, *Constraints*, *Open questions*), run `scripts/move-doc.sh INTnnnn accepted`, fill in its `Destination:` line, and commit both together.
+   - **Rejected:** once the user confirms, run `scripts/move-doc.sh INTnnnn rejected "<reason>"`, and commit it.
+   - **Supersedes an accepted intent:** accept the new one as above, then run `scripts/move-doc.sh <old INTnnnn> superseded <new INTnnnn>`.
    - **Still a draft:** it needs more from its author. Leave it, and note what is missing under its *Open questions*.
    A want the user brings up in the session that has no intent yet gets captured first, with `capture-intent`.
 4. **Create destinations.** A new destination starts from one or more accepted intents. Draft its goal, non-goals, and success criteria from them, and get the user's approval first. The goal must solve each intent's problem. Then follow "Creating a destination" in `{{ docs_dir }}/planning.md`: next ID, milestone, page with *Constraints* filled in, intents accepted, commit. Never pick an ID by guessing; ask `scout` for it.
-5. **Answer open questions.** Each open question sits on its destination page in `{{ docs_dir }}/destinations/`.
+5. **Answer open questions.** Each open question sits on its destination page in `{{ docs_dir }}/destinations/open/`.
    - A cheap question is answered in the session.
    - A question that needs effort gets a `kind:planning` ticket, which may cover several questions.
    - Each answer becomes an ADR (use `record-decision`). Remove the question from the destination page, and link the ADR under *Decisions*. If it settles how a constraint is met, link it under *Constraints* too.
