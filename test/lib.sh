@@ -100,7 +100,21 @@ check_scripts() {
   check "ticket.sh usage" bash -c 'scripts/ticket.sh help | grep -q "Usage: scripts/ticket.sh"'
   check "ticket.sh rejects bad number" bash -c '! scripts/ticket.sh claim abc 2>/dev/null'
   check "ticket.sh rejects bad tier" bash -c '! scripts/ticket.sh tier 1 middle 2>/dev/null'
-  check "ticket.sh edit rejects missing file" bash -c '! scripts/ticket.sh edit 1 /nonexistent 2>/dev/null'
+  check "ticket.sh body rejects missing file" bash -c '! scripts/ticket.sh body 1 /nonexistent 2>/dev/null'
+  for c in create block unblock body check tier sub-issue milestone-create milestone-close; do
+    check "ticket.sh usage lists $c" bash -c "scripts/ticket.sh help | grep -qE '^  $c '"
+  done
+  # create validates before it calls gh, so these refusals need no network.
+  body=$(mktemp)
+  echo "- [ ] x" >"$body"
+  check "ticket.sh create refuses a task without a tier" bash -c "! scripts/ticket.sh create task T $body 2>/dev/null"
+  check "ticket.sh create refuses a tier on a planning ticket" bash -c "! scripts/ticket.sh create planning T $body --tier junior 2>/dev/null"
+  check "ticket.sh create refuses a tier on a gate" bash -c "! scripts/ticket.sh create task 'Gate: x' $body --needs-owner --tier junior 2>/dev/null"
+  check "ticket.sh create refuses a bad kind" bash -c "! scripts/ticket.sh create epic T $body --tier junior 2>/dev/null"
+  check "ticket.sh create refuses a bad blocker" bash -c "! scripts/ticket.sh create task T $body --tier junior --blocked-by x 2>/dev/null"
+  check "ticket.sh block rejects a bad number" bash -c '! scripts/ticket.sh block 1 abc 2>/dev/null'
+  check "ticket.sh milestone-close rejects a bad ID" bash -c '! scripts/ticket.sh milestone-close DEST4 2>/dev/null'
+  rm -f "$body"
   check "ticket.sh rejects bad milestone" bash -c '! scripts/ticket.sh pr-milestone 1 "not a dest" 2>/dev/null'
 }
 
@@ -109,7 +123,13 @@ check_settings() {
   check "settings.json is valid JSON" jq -e . .claude/settings.json
   check "settings: ticket.sh claim allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh claim:*)")' .claude/settings.json
   check "settings: ticket.sh tier allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh tier:*)")' .claude/settings.json
-  check "settings: ticket.sh edit asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh edit:*)")' .claude/settings.json
+  check "settings: ticket.sh body asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh body:*)")' .claude/settings.json
+  check "settings: ticket.sh milestone-close asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh milestone-close:*)")' .claude/settings.json
+  for c in create block unblock check sub-issue milestone-create; do
+    check "settings: ticket.sh $c allowed" jq -e --arg r "Bash(scripts/ticket.sh $c:*)" '.permissions.allow | index($r)' .claude/settings.json
+  done
+  check "settings: raw gh issue create denied" jq -e '.permissions.deny | index("Bash(gh issue create:*)")' .claude/settings.json
+  check "settings: raw gh api not allowed" jq -e '(.permissions.allow | map(startswith("Bash(gh api")) | any) | not' .claude/settings.json
   check "settings: milestones.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/milestones.sh)")' .claude/settings.json
   check "settings: move-doc.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/move-doc.sh:*)")' .claude/settings.json
   check "settings: raw gh issue edit denied" jq -e '.permissions.deny | index("Bash(gh issue edit:*)")' .claude/settings.json

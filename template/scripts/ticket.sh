@@ -3,8 +3,8 @@
 #
 # Each subcommand does one step of the process with a fixed gh call, so Claude Code
 # permission rules can allow or ask per step, e.g. `Bash(scripts/ticket.sh claim:*)`.
-# Raw `gh issue edit/close/comment` and `gh pr edit` are denied in .claude/settings.json,
-# so this script is the only way agents write to the tracker.
+# Raw `gh issue create/edit/close/comment` and `gh pr edit` are denied in .claude/settings.json,
+# and raw `gh api` is not allowed, so this script is the only way agents write to the tracker.
 # Run it from the repository root. Run with no arguments for usage.
 #
 # Managed by template-agents (copier); local changes are merged on `copier update`.
@@ -15,11 +15,20 @@ usage() {
 Usage: scripts/ticket.sh <command> <args>
 
 Issues:
+  create <kind> <title> <body-file> [--tier junior|senior] [--milestone "<name>"]
+         [--blocked-by <nn>]... [--needs-owner]
+                                  Create an issue and print its URL. <kind> is task, bug or
+                                  planning. A task needs --tier, unless it is a gate
+                                  (--needs-owner, no tier). Never status:ready.
   claim <nn>                      Assign yourself; the ticket becomes In progress.
   ready <nn> [--critical]         Add status:ready (and priority:critical). Needs the user's approval.
   unready <nn>                    Remove status:ready, e.g. from a reopened bug.
   comment <nn> <body-file>        Comment the contents of <body-file>.
-  edit <nn> <body-file>           Replace the issue body with <body-file>. Needs the user's approval.
+  body <nn> <body-file>           Replace the issue body with <body-file>. Needs the user's approval.
+  check <nn> <item-text>          Tick the one "- [ ]" line containing <item-text>; fails on 0 or 2+ matches.
+  block <nn> <blocker-nn>...      Add blocked-by links to an existing issue.
+  unblock <nn> <blocker-nn>...    Remove blocked-by links.
+  sub-issue <parent-nn> <child-nn>  Attach a ticket to its slice.
   tier <nn> junior|senior         Set the tier label, replacing any other tier label.
   escalate <nn> <agent> <reason>  Record an escalation to tier:senior as a comment.
   promote <nn>                    Relabel tier:junior to tier:senior.
@@ -27,6 +36,10 @@ Issues:
   close <nn> completed            Close as completed.
   close <nn> not-planned          Close as not planned. Needs the user's approval.
   close <nn> duplicate <orig>     Comment the original, close as duplicate. Needs the user's approval.
+
+Milestones:
+  milestone-create <title> <description>  Create a destination milestone, e.g. "DEST0004: Viewer"; prints its URL.
+  milestone-close <DESTnnnn>      Close the open milestone whose title starts with DESTnnnn. Needs the user's approval.
 
 Pull requests:
   pr-base <pr> <branch>           Retarget the PR to <branch>.
@@ -47,6 +60,16 @@ number() {
 body_file() {
   [[ -f $1 ]] || die "body file not found: '$1'"
   [[ -s $1 ]] || die "body file is empty: '$1'"
+}
+
+# The REST dependency and sub-issue endpoints take an issue's database ID, not its number.
+database_id() {
+  gh api "repos/{owner}/{repo}/issues/$1" --jq .id
+}
+
+# Make issue $1 blocked by issue $2: the link that ticket-graph.sh reads as blockedBy.
+link_blocker() {
+  gh api -X POST "repos/{owner}/{repo}/issues/$1/dependencies/blocked_by" -F "issue_id=$(database_id "$2")" >/dev/null
 }
 
 nargs() {
@@ -88,11 +111,117 @@ comment)
   body_file "$2"
   gh issue comment "$1" --body-file "$2"
   ;;
-edit)
+create)
+  [[ $# -ge 3 ]] || die "usage: create <kind> <title> <body-file> [--tier junior|senior] [--milestone <name>] [--blocked-by <nn>]... [--needs-owner]"
+  kind=$1 title=$2 file=$3
+  shift 3
+  [[ $kind =~ ^(task|bug|planning)$ ]] || die "unknown kind: '$kind' (task, bug or planning)"
+  [[ -n $title ]] || die "title must not be empty"
+  body_file "$file"
+  tier='' milestone='' needs_owner=false blockers=()
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+    --tier)
+      [[ $# -ge 2 && $2 =~ ^(junior|senior)$ ]] || die "--tier takes junior or senior"
+      tier=$2
+      shift 2
+      ;;
+    --milestone)
+      [[ $# -ge 2 && $2 =~ ^DEST[0-9]{4}:\ .+$ ]] || die "--milestone takes a destination milestone, e.g. \"DEST0003: Viewer\""
+      milestone=$2
+      shift 2
+      ;;
+    --blocked-by)
+      [[ $# -ge 2 ]] || die "--blocked-by takes an issue number"
+      number "$2"
+      blockers+=("$2")
+      shift 2
+      ;;
+    --needs-owner)
+      needs_owner=true
+      shift
+      ;;
+    *) die "unknown option: '$1'" ;;
+    esac
+  done
+  if [[ $needs_owner == true ]]; then
+    [[ $kind == task ]] || die "--needs-owner is for gate tickets, which are tasks"
+    [[ -z $tier ]] || die "a gate (--needs-owner) takes no tier"
+  elif [[ $kind == planning ]]; then
+    [[ -z $tier ]] || die "a planning ticket takes no tier"
+  elif [[ $kind == task && -z $tier ]]; then
+    die "a task needs --tier junior|senior"
+  fi
+  # Never status:ready: approval stays with the user (see `ready`).
+  args=(--title "$title" --body-file "$file" --label "kind:$kind")
+  [[ -z $tier ]] || args+=(--label "tier:$tier")
+  [[ $needs_owner == false ]] || args+=(--label needs:owner)
+  [[ -z $milestone ]] || args+=(--milestone "$milestone")
+  url=$(gh issue create "${args[@]}")
+  echo "$url"
+  new=${url##*/}
+  number "$new"
+  for blocker in ${blockers[@]+"${blockers[@]}"}; do
+    link_blocker "$new" "$blocker"
+  done
+  ;;
+block)
+  [[ $# -ge 2 ]] || die "usage: block <nn> <blocker-nn>..."
+  number "$1"
+  n=$1
+  shift
+  for blocker in "$@"; do
+    number "$blocker"
+    link_blocker "$n" "$blocker"
+  done
+  ;;
+unblock)
+  [[ $# -ge 2 ]] || die "usage: unblock <nn> <blocker-nn>..."
+  number "$1"
+  n=$1
+  shift
+  for blocker in "$@"; do
+    number "$blocker"
+    gh api -X DELETE "repos/{owner}/{repo}/issues/$n/dependencies/blocked_by/$(database_id "$blocker")" >/dev/null
+  done
+  ;;
+body)
   nargs 2 "$@"
   number "$1"
   body_file "$2"
   gh issue edit "$1" --body-file "$2"
+  ;;
+check)
+  nargs 2 "$@"
+  number "$1"
+  [[ -n $2 ]] || die "item text must not be empty"
+  current=$(gh issue view "$1" --json body --jq .body)
+  matches=$(printf '%s\n' "$current" | ITEM=$2 awk '/^- \[ \] / && index($0, ENVIRON["ITEM"]) { n++ } END { print n + 0 }')
+  [[ $matches -eq 1 ]] || die "'$2' matches $matches unchecked items in #$1 (need exactly 1)"
+  updated=$(mktemp)
+  printf '%s\n' "$current" | ITEM=$2 awk '/^- \[ \] / && index($0, ENVIRON["ITEM"]) { sub(/\[ \]/, "[x]") } { print }' >"$updated"
+  gh issue edit "$1" --body-file "$updated"
+  rm -f "$updated"
+  ;;
+sub-issue)
+  nargs 2 "$@"
+  number "$1"
+  number "$2"
+  gh api -X POST "repos/{owner}/{repo}/issues/$1/sub_issues" -F "sub_issue_id=$(database_id "$2")" >/dev/null
+  ;;
+milestone-create)
+  nargs 2 "$@"
+  [[ $1 =~ ^DEST[0-9]{4}:\ .+$ ]] || die "not a destination milestone title: '$1'"
+  [[ -n $2 ]] || die "description must not be empty"
+  gh api "repos/{owner}/{repo}/milestones" -f "title=$1" -f "description=$2" --jq .html_url
+  ;;
+milestone-close)
+  nargs 1 "$@"
+  [[ $1 =~ ^DEST[0-9]{4}$ ]] || die "not a destination ID: '$1' (e.g. DEST0004)"
+  # The prefix is validated above, so it is safe inside the jq program.
+  found=$(gh api --paginate "repos/{owner}/{repo}/milestones?state=open" --jq ".[] | select(.title | startswith(\"$1:\")) | .number")
+  [[ -n $found && $found != *$'\n'* ]] || die "expected exactly one open milestone starting with '$1:'"
+  gh api -X PATCH "repos/{owner}/{repo}/milestones/$found" -f state=closed >/dev/null
   ;;
 tier)
   nargs 2 "$@"

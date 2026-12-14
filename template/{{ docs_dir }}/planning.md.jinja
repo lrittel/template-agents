@@ -137,7 +137,7 @@ A destination is reached when its goal and success criteria are met. In this ord
 2. **Review.** Run `senior-reviewer` on the destination's range: from the commit that added its page to the current `{{ trunk_branch }}`. It checks the work against the goal and *Constraints*, and against the problem of each linked intent. Findings that matter become tickets under the milestone. Repeat once they are closed, until the review passes.
 3. **Final gate.** You check the success criteria yourself and close the final gate ticket.
 4. **User-facing docs.** Update what users read about the project's state: the README, the changelog, or the release notes.
-5. **Close.** Run `scripts/move-doc.sh DESTnnnn reached`, commit the changes as `docs(project): reach DESTnnnn <name>`, and close the milestone with `gh api -X PATCH repos/{owner}/{repo}/milestones/<number> -f state=closed`.
+5. **Close.** Run `scripts/move-doc.sh DESTnnnn reached`, commit the changes as `docs(project): reach DESTnnnn <name>`, and close the milestone with `scripts/ticket.sh milestone-close DESTnnnn` (it asks for your approval).
 
 A cancelled destination skips steps 2 to 4. Its open tickets are closed as not planned, and its page moves with `scripts/move-doc.sh DESTnnnn cancelled`. Each of its intents is rejected with the reason (`scripts/move-doc.sh INTnnnn rejected "<reason>"`), unless you move it to another destination.
 
@@ -146,7 +146,7 @@ A cancelled destination skips steps 2 to 4. Its open tickets are closed as not p
 A destination is created in a [planning session](workflow.md#planning-sessions), from one or more accepted intents, and only after you have approved its goal, non-goals, and success criteria. Create it in this order:
 
 1. **Next ID.** Ask `scout`: it takes the highest `DESTnnnn` across the milestones and the files in every folder of `destinations/`, then adds one. IDs are numbered in order and never reused, even for cancelled destinations.
-2. **Milestone.** Create it with `gh api repos/{owner}/{repo}/milestones -f title="DESTnnnn: <Name>" -f description="<One line.>"`. Keep the `html_url` from the response for the page.
+2. **Milestone.** Create it with `scripts/ticket.sh milestone-create "DESTnnnn: <Name>" "<One line.>"`. Keep the URL it prints for the page.
 3. **Page.** Write `destinations/open/DESTnnnn-<slug>.md` from the template, with `Status: Open`, the milestone URL in the `Milestone:` line, and links to the intents, still in `intents/draft/`, in the `Intents:` line. List each intent's constraints under *Constraints*, and move its open questions to *Open questions*.
 4. **Intents.** Run `scripts/move-doc.sh INTnnnn accepted` for each intent, which also fixes the page's links to it. Then link the page in the intent's `Destination:` line.
 5. **Commit.** Stage the page and the intents, then commit them as `docs(project): add DESTnnnn <name>`.
