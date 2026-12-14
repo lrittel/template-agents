@@ -1,0 +1,37 @@
+---
+name: update-template
+description: Update {{ project_name }} to a newer revision of template-agents, the copier template behind its agent workflow. Runs `copier update`, resolves conflicts, merges template changes into the files copier skips, applies the template's migration notes, and checks that nothing broke. Use only when the user asks to update the template, the agent workflow, or the skills and agents.
+---
+
+# Update the template
+
+template-agents generated `.claude/agents/`, `.claude/skills/`, `.claude/rules/agent-workflow.md`, the scripts in `scripts/`, and the docs in `{{ docs_dir }}/`. Its answers and revision are in `.copier-answers.agents.yml`. The update happens on its own branch and ends in two commits: the copier update, then the follow-up work. Never push. Submitting is the user's call.
+
+Copier writes to `.claude/agents/`, `.claude/skills/`, and `.claude/settings.json`, which are read-only inside the Claude Code sandbox, and it fetches the template over the network. Run every `copier` command, and every edit to `.claude/settings.json`, outside the sandbox.
+
+## Steps
+
+1. **Check the start.** The working tree must be clean (`git status --short`) and on `{{ trunk_branch }}`: copier refuses to update a dirty repository. If it isn't clean, stop and tell the user.
+2. **Preview the changes:** `scripts/agents-workflow/template-changes.sh`. It prints the From and To revisions and these sections: the commits, the migration notes, the questions (`copier.yml`), the files the update skips, the settings fragment, and the full commit messages. If it prints "Up to date", report that and stop. Otherwise summarise the commits and the migration notes for the user. Keep the full To hash: every later step uses it, so the update lands on exactly the revision you previewed.
+3. **Settle new answers.** In the questions diff, find questions that were added or renamed. For each one, show the user its `help` text and default and ask for an answer. Pass every answer that isn't the default as `--data <key>=<value>` in the next step. Copier fills in the default for any new question you don't answer.
+4. **Branch.** If git-spice tracks the repository (`git rev-parse --verify --quiet refs/spice/data` exits 0): `gs branch create template-update-<short to> --no-commit`. Otherwise: `git switch -c template-update-<short to>`.
+5. **Update**, outside the sandbox: `copier update --trust --defaults --answers-file .copier-answers.agents.yml --vcs-ref <to hash> --conflict inline`, plus the `--data` flags from step 3. Never use the default answers file: on top of a project template such as template-python, `.copier-answers.yml` belongs to that template. Copier reruns `scripts/agents-workflow/install.sh` at the end, which merges the new settings rules and the `.gitignore` block.
+6. **Reread this skill.** The update may have changed `.claude/skills/update-template/SKILL.md`. Read it again and follow the new version from this step on. If `template-changes.sh` changed, run it again as `scripts/agents-workflow/template-changes.sh <from> <to hash>`: `_commit` now holds the new revision, so the defaults no longer cover the range.
+7. **Resolve conflicts.** Find them with `git grep -nE '^(<<<<<<<|=======|>>>>>>>)( |$)'` and `git ls-files --others --exclude-standard '*.rej'`. A file the template manages should match the template unless the project changed it on purpose. Keep a deliberate project change and fold the template's change into it. If you can't tell which side wins, ask the user. Delete every `.rej` file once its hunks are applied.
+8. **Commit the update.** Stage everything, including the changes under `.claude/`, and commit (`gs commit create` with git-spice, `git commit` otherwise) with the subject `Update template-agents to <to>`. In the body, list the template's commit subjects and name each conflict you resolved and how. Inside the sandbox, the pre-commit hook can't handle unstaged changes under `.claude/` (see the rules file). Stage everything first, or commit outside the sandbox.
+9. **Do the follow-up work**, as a second commit:
+   - **Migration notes:** do what each note says, in order. Before doing a note that writes to the tracker or the remote, such as setting up labels, editing issues, or creating milestones, describe it to the user and wait for their go-ahead.
+   - **Skipped files:** copier never updates `CLAUDE.md`, `{{ docs_dir }}/glossary.md`, or the `README.md` files in `{{ docs_dir }}/decisions/`, `destinations/`, and `intents/`, because the project owns them. Merge each change in "Files the update skips" into the project's copy by hand, replacing Jinja placeholders with this project's answers. Keep the project's own content.
+   - **Stale permission rules:** `install.sh` adds rules but never removes them. For each rule the settings-fragment diff removes or replaces, delete it from `.claude/settings.json`, outside the sandbox, unless the project added the same rule itself. Show the user the rules you are removing.
+   - **New features:** read the commit messages for new skills, scripts, and commands. If one needs setting up in this project, such as a new label or a section for a project-owned doc, do it now, or list it in the report if it needs the user.
+   - Commit this with the subject `Apply template-agents <to> follow-ups`, and list each note and change in the body. If there was nothing to do, skip this commit.
+10. **Check that nothing broke:**
+    - `{{ check_command }}` passes.
+    - `jq -e . .claude/settings.json` succeeds, and running `scripts/agents-workflow/install.sh` again leaves `git status --short` empty.
+    - The conflict searches from step 7 find nothing.
+    - `bash -n` passes for every script in `scripts/` and `scripts/agents-workflow/`.
+    - Every relative link in the docs you edited, and in `.claude/rules/agent-workflow.md`, points at an existing file.
+    If a check fails because of the update, fix it in the follow-up commit, or create that commit if step 9 had nothing to do.
+11. **Report** the From and To revisions, the template changes in a few lines, the conflicts you resolved, the follow-ups you did, and the ones the user still has to do: answers left at their default, tracker or remote setup they haven't approved yet, and submitting the branch.
+
+Do not run `copier update` for a project template here, such as template-python, and do not push or open a PR. After the user updates a project template, they may need to run `scripts/agents-workflow/install.sh` again.

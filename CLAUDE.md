@@ -44,5 +44,7 @@ A copier template that adds an agent-based workflow for Claude Code (orchestrato
 
 ## Git
 
-- Commit messages: a short imperative subject, then a body that explains the why. No other convention yet.
+- Commit messages: a short imperative subject, then a body that explains the why.
+- A commit that needs follow-up work in existing projects (moved or renamed files, a changed doc format, new labels, a changed project-owned file) gets a paragraph starting with `Migration:`, before the trailers, saying what a project must do. `scripts/agents-workflow/template-changes.sh` collects these paragraphs, and the `update-template` skill applies them. One paragraph only: the next blank line ends it. Leave it out when `copier update` and `install.sh` handle everything.
+- `template-changes.sh` hard-codes the sources of the `_skip_if_exists` files. Change both together.
 - Commits are unsigned inside the sandbox: pass `-c commit.gpgsign=false`.

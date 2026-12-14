@@ -19,6 +19,8 @@ _min_copier_version: "9.4"
 # Project-owned content: created once, never overwritten by an update.
 # CLAUDE.md is generated only when generate_claude_md is answered yes; listing
 # it here keeps `copier update` from overwriting it once it is filled in.
+# scripts/agents-workflow/template-changes.sh shows template changes to these
+# files for merging by hand: keep its path list in sync.
 _skip_if_exists:
   - CLAUDE.md
   - "{{ docs_dir }}/glossary.md"

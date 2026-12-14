@@ -29,14 +29,14 @@ check_layout() {
   for f in \
     .claude/agents/{junior,senior}-{implementer,reviewer}.md \
     .claude/agents/scout.md \
-    .claude/skills/{orchestrate,execute-ticket,submit-ticket,restack-stack,wrap-up,triage-bugs,record-decision,planning-session,capture-intent}/SKILL.md \
+    .claude/skills/{orchestrate,execute-ticket,submit-ticket,restack-stack,wrap-up,triage-bugs,record-decision,planning-session,capture-intent,update-template}/SKILL.md \
     .claude/rules/agent-workflow.md \
     .claude/settings.json \
     .github/ISSUE_TEMPLATE/{task,bug,planning}.md \
     .github/ISSUE_TEMPLATE/config.yml \
     .github/pull_request_template.md \
     scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh \
-    scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore} \
+    scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore,template-changes.sh} \
     "$docs"/{workflow,planning,orchestrate,glossary}.md \
     "$docs"/{decisions,destinations,intents}/README.md \
     "$docs"/decisions/{proposed,accepted,superseded,rejected}/README.md \
@@ -46,7 +46,7 @@ check_layout() {
     .copier-answers.agents.yml; do
     check "exists: $f" test -f "$f"
   done
-  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/move-doc.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh; do
+  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/move-doc.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh scripts/agents-workflow/template-changes.sh; do
     check "executable: $f" test -x "$f"
   done
 }
@@ -137,6 +137,7 @@ check_settings() {
   check "scout forbids git -C and raw gh api" bash -c 'grep -q "Never use raw .gh api" .claude/agents/scout.md && grep -q "Never use .git -C" .claude/agents/scout.md'
   check "settings: milestones.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/milestones.sh)")' .claude/settings.json
   check "settings: move-doc.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/move-doc.sh:*)")' .claude/settings.json
+  check "settings: template-changes.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/agents-workflow/template-changes.sh)")' .claude/settings.json
   check "settings: raw gh issue edit denied" jq -e '.permissions.deny | index("Bash(gh issue edit:*)")' .claude/settings.json
   check "settings: gh pr merge denied" jq -e '.permissions.deny | index("Bash(gh pr merge:*)")' .claude/settings.json
   check "settings: no duplicate allow rules" jq -e '(.permissions.allow | length) == (.permissions.allow | unique | length)' .claude/settings.json
@@ -201,6 +202,55 @@ check_move_doc() {
   check "move-doc: rejects a malformed ID" bash -c '! scripts/move-doc.sh XYZ1 accepted 2>/dev/null'
   check "move-doc: superseded needs an ID" bash -c '! scripts/move-doc.sh ADR9001 superseded 2>/dev/null'
   rm -f MOVE-DOC-FIXTURE.md
+}
+
+# template-changes.sh against a fixture template repository: Migration notes are
+# collected, the skipped files and settings fragment are diffed, and `_commit`
+# in each `git describe` form resolves.
+check_template_changes() {
+  local t out c1 c3
+  t=$(mktemp -d)
+  gt() { git -C "$t" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
+  gt init --quiet --initial-branch=main
+  mkdir -p "$t/template/{{ docs_dir }}/decisions" "$t/template/scripts/agents-workflow"
+  printf 'project_name:\n  type: str\n' >"$t/copier.yml"
+  printf '# Glossary\n' >"$t/template/{{ docs_dir }}/glossary.md.jinja"
+  printf '# Decisions\n' >"$t/template/{{ docs_dir }}/decisions/README.md.jinja"
+  printf '{"allow": ["Bash(old)"]}\n' >"$t/template/scripts/agents-workflow/claude-settings.json.jinja"
+  gt add -A && gt commit --quiet -m 'First'
+  c1=$(gt rev-parse --short HEAD)
+  printf '# Glossary\n\nFixture term\n' >"$t/template/{{ docs_dir }}/glossary.md.jinja"
+  printf '{"allow": ["Bash(new)"]}\n' >"$t/template/scripts/agents-workflow/claude-settings.json.jinja"
+  gt add -A && gt commit --quiet -m 'Rename the fixture rule' -m 'Why it changed.' \
+    -m 'Migration: run the fixture step
+on two lines.' -m 'Co-Authored-By: Fixture <f@example.com>'
+  printf 'project_name:\n  type: str\nnew_question:\n  type: bool\n' >"$t/copier.yml"
+  gt add -A && gt commit --quiet -m 'Ask a new question'
+  c3=$(gt rev-parse --short HEAD)
+  gt tag v1.0.0 "$c1"
+
+  out=$(scripts/agents-workflow/template-changes.sh --source "$t" "$c1" "$c3" 2>&1) || true
+  check "template-changes: lists the commits" grep -qF -- "- $c3 Ask a new question" <<<"$out"
+  check "template-changes: collects the migration note" grep -qx 'on two lines.' <<<"$out"
+  check "template-changes: migration note stops at its paragraph" bash -c '! awk "/^## Migration notes/{p=1} /^## Questions/{p=0} p" <<<"$1" | grep -q "Co-Authored-By"' _ "$out"
+  check "template-changes: drops Co-Authored-By" bash -c '! grep -q "^Co-Authored-By" <<<"$1"' _ "$out"
+  check "template-changes: diffs the questions" grep -qx '+new_question:' <<<"$out"
+  check "template-changes: diffs the skipped files" grep -qx '+Fixture term' <<<"$out"
+  check "template-changes: diffs the settings fragment" grep -qF '+{"allow": ["Bash(new)"]}' <<<"$out"
+  check "template-changes: defaults to the newest tag" bash -c 'scripts/agents-workflow/template-changes.sh --source "$1" "$2" | grep -q "^Up to date"' _ "$t" "$c1"
+  check "template-changes: resolves describe output" bash -c 'scripts/agents-workflow/template-changes.sh --source "$1" "v1.0.0-2-g$2-dirty" "$2" | grep -q "^Up to date"' _ "$t" "$c3"
+  check "template-changes: rejects an unknown revision" bash -c '! scripts/agents-workflow/template-changes.sh --source "$1" deadbeef 2>/dev/null' _ "$t"
+  # The defaults come from the answers file. Not this project's own: copier
+  # renders a dirty template checkout from a temporary commit, so its _commit
+  # doesn't exist in the checkout. A copy of the script reads a fixture instead.
+  local p
+  p=$(mktemp -d)
+  mkdir -p "$p/scripts/agents-workflow"
+  cp scripts/agents-workflow/template-changes.sh "$p/scripts/agents-workflow/"
+  printf "_commit: %s\n_src_path: '%s'\n" "$c1" "$t" >"$p/.copier-answers.agents.yml"
+  out=$("$p/scripts/agents-workflow/template-changes.sh" 2>&1) || true
+  check "template-changes: reads _commit and _src_path from the answers file" grep -q "^From:   $c1 " <<<"$out"
+  rm -rf "$t" "$p"
 }
 
 # Every relative Markdown link in the docs and rules points at a file.

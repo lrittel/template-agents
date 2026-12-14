@@ -41,7 +41,7 @@ existing repository) and `scripts/agents-workflow/install.sh`.
 | Path                                | What                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------- |
 | `.claude/agents/`                   | `junior-`/`senior-implementer`, `junior-`/`senior-reviewer`, `scout`                    |
-| `.claude/skills/`                   | `orchestrate` (entry point), `execute-ticket`, `submit-ticket`, `restack-stack`, `planning-session`, `capture-intent`, `triage-bugs`, `record-decision`, `wrap-up` |
+| `.claude/skills/`                   | `orchestrate` (entry point), `execute-ticket`, `submit-ticket`, `restack-stack`, `planning-session`, `capture-intent`, `triage-bugs`, `record-decision`, `wrap-up`, `update-template` |
 | `.claude/rules/agent-workflow.md`   | The process rules. Claude Code loads rule files at session start, next to `CLAUDE.md`   |
 | `CLAUDE.md`                         | Optional (`generate_claude_md`): a starter for the project's layout, commands, and conventions |
 | `<docs_dir>/`                       | `workflow.md`, `planning.md`, `orchestrate.md`, `glossary.md`, and `intents/`, `decisions/`, `destinations/` with one folder per state |
@@ -50,7 +50,7 @@ existing repository) and `scripts/agents-workflow/install.sh`.
 | `scripts/ticket-graph.sh`           | The open issues as a JSON graph, which `orchestrate` builds its stacks from             |
 | `scripts/milestones.sh`             | Every milestone with its state and issue counts: a read-only lookup for the scout       |
 | `scripts/move-doc.sh`               | Moves an intent, destination, or ADR to its new state folder, and rewrites the links to it |
-| `scripts/agents-workflow/`          | The settings fragment, the installer that merges it, and the label setup script         |
+| `scripts/agents-workflow/`          | The settings fragment, the installer that merges it, the label setup script, and `template-changes.sh`, which reports what a template update brings |
 | `.config/wt.toml`                   | Optional: a worktrunk `pre-merge` hook that runs the check command                      |
 
 ## Composing with another template
@@ -66,6 +66,10 @@ Apply the project template **first**.
   never overwrites it.
 - **Answers:** stored in `.copier-answers.agents.yml`, so `copier update` works
   for each template on its own: `copier update --answers-file .copier-answers.agents.yml --trust`.
+- **Updating:** run the `update-template` skill in the project. It runs that
+  command on a branch, resolves conflicts, merges template changes into the
+  files copier skips, removes permission rules the template dropped, applies
+  the template's `Migration:` notes, and runs the check.
 - **Instructions:** go to `.claude/rules/agent-workflow.md` instead of `CLAUDE.md`.
 - **`.claude/settings.json` and `.gitignore`:** shared, so
   `scripts/agents-workflow/install.sh` merges into them instead of overwriting.
