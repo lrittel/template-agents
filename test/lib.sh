@@ -130,6 +130,11 @@ check_settings() {
   done
   check "settings: raw gh issue create denied" jq -e '.permissions.deny | index("Bash(gh issue create:*)")' .claude/settings.json
   check "settings: raw gh api not allowed" jq -e '(.permissions.allow | map(startswith("Bash(gh api")) | any) | not' .claude/settings.json
+  for r in "git status --short --branch" "git branch --no-merged:*" "git branch --merged:*"; do
+    check "settings: $r allowed" jq -e --arg r "Bash($r)" '.permissions.allow | index($r)' .claude/settings.json
+  done
+  check "settings: git branch -D not allowed" jq -e '(.permissions.allow | map(test("^Bash\\(git branch(:|\\))")) | any) | not' .claude/settings.json
+  check "scout forbids git -C and raw gh api" bash -c 'grep -q "Never use raw .gh api" .claude/agents/scout.md && grep -q "Never use .git -C" .claude/agents/scout.md'
   check "settings: milestones.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/milestones.sh)")' .claude/settings.json
   check "settings: move-doc.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/move-doc.sh:*)")' .claude/settings.json
   check "settings: raw gh issue edit denied" jq -e '.permissions.deny | index("Bash(gh issue edit:*)")' .claude/settings.json

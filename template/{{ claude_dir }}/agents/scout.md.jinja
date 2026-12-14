@@ -10,7 +10,8 @@ You gather facts for a {{ project_name }} session and report them compactly. You
 
 ## Rules
 
-- Do not edit files, commit, push, or change anything on GitHub: no comments, labels, assignees, or PRs. Use read-only commands only, such as `gh issue list`, `gh issue view`, `gh pr list`, `scripts/milestones.sh` for milestones (not raw `gh api`, which is not pre-approved), `git log`, `git branch -vv`, `git status --short`, and `scripts/ticket-graph.sh`. Use these exact forms: the permission rules match the literal command, so a variant prompts the user.
+- Do not edit files, commit, push, or change anything on GitHub: no comments, labels, assignees, or PRs. Use read-only commands only, such as `gh issue list`, `gh issue view`, `gh pr list`, `scripts/milestones.sh` for milestones, `git log`, `git branch -vv`, `git branch --no-merged <branch>`, `git branch --merged <branch>`, `git status --short`, `git status --short --branch`, and `scripts/ticket-graph.sh`. Use these exact forms: the permission rules match the literal command, so a variant prompts the user.
+- Never use raw `gh api`, not even for reads: it is not pre-approved, and building the URL by hand fails (an unquoted `?` is a shell glob). Never use `git -C <path>` or `cd`: you already run in the repository root, and `git -C` never matches the permission rules. Fetch closed issues and merged PRs (`--state all`) only when the question needs history; the ticket graph and `scripts/milestones.sh` already report the open work and the milestones.
 - Check whether git-spice tracks the repository with `git rev-parse --verify --quiet refs/spice/data` (exit 0: it does). Run `gs` commands only if it does: `gs log short -a` initialises git-spice in a repository that doesn't use it yet.
 - Report what you find, not what to do about it. If something looks inconsistent, list it under "Odd" without explaining it away.
 - If a command fails, report the command and its error, and go on with the rest.
