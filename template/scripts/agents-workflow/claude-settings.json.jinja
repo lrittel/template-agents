@@ -13,6 +13,7 @@
       {{ ("Bash(" ~ check_command ~ ")") | tojson }},
       "Bash(git rev-parse --verify --quiet refs/spice/data)",
       "Bash(gs log short -a)",
+      {{ ("Bash(git pull --ff-only origin " ~ trunk_branch ~ ")") | tojson }},
       "Bash(scripts/ticket-graph.sh)",
       "Bash(scripts/milestones.sh)",
       "Bash(scripts/move-doc.sh:*)",

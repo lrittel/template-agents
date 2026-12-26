@@ -18,6 +18,9 @@ check_intents "$docs"
 
 check "trunk is develop" test "$(git symbolic-ref --short HEAD)" = develop
 check "skills use the trunk" grep -q 'pr-base <number> develop' .claude/skills/restack-stack/SKILL.md
+check "skills update the trunk" grep -q 'git pull --ff-only origin develop' .claude/skills/orchestrate/SKILL.md
+check "settings: trunk pull allowed" jq -e '.permissions.allow | index("Bash(git pull --ff-only origin develop)")' .claude/settings.json
+check "restack moves the stack off a merged branch" grep -qF 'git rebase --update-refs --onto develop <merged-branch> <top-branch>' .claude/skills/restack-stack/SKILL.md
 check "worktrunk config exists" test -f .config/wt.toml
 check "worktrunk keeps its own template var" grep -qF '{{ repo_path }}/../develop' .config/wt.toml
 check "worktrunk runs the check" grep -qF 'check = "make check ARGS=\"-q\""' .config/wt.toml

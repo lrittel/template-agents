@@ -13,6 +13,8 @@ Stay the orchestrator. Do not write or edit code or tests. Delegate with the bri
 
 ## 1. Survey
 
+If the working tree is clean and the argument isn't `plan`, update the trunk first, so that new stacks don't start from an old one: `git switch {{ trunk_branch }}`, then `git pull --ff-only origin {{ trunk_branch }}`. If the pull fails, go on with the local trunk and say so in the wrap-up.
+
 Run `scout` for the resume survey and the ticket graph. Report, in a few lines:
 
 - tickets with `needs:owner`, and what each waits for,
