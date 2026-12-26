@@ -111,6 +111,7 @@ check_scripts() {
   check "ticket.sh create refuses a tier on a planning ticket" bash -c "! scripts/ticket.sh create planning T $body --tier junior 2>/dev/null"
   check "ticket.sh create refuses a tier on a gate" bash -c "! scripts/ticket.sh create task 'Gate: x' $body --needs-owner --tier junior 2>/dev/null"
   check "ticket.sh create refuses a bad kind" bash -c "! scripts/ticket.sh create epic T $body --tier junior 2>/dev/null"
+  check "ticket.sh create refuses a bad milestone" bash -c "scripts/ticket.sh create task T $body --tier junior --milestone 'not a dest' 2>&1 | grep -q 'takes a destination milestone'"
   check "ticket.sh create refuses a bad blocker" bash -c "! scripts/ticket.sh create task T $body --tier junior --blocked-by x 2>/dev/null"
   check "ticket.sh block rejects a bad number" bash -c '! scripts/ticket.sh block 1 abc 2>/dev/null'
   check "ticket.sh milestone-close rejects a bad ID" bash -c '! scripts/ticket.sh milestone-close DEST4 2>/dev/null'
@@ -156,14 +157,42 @@ case "$*" in
 "issue create"*) echo https://github.com/o/r/issues/12 ;;
 *graphql* | *issues/8*) exit 1 ;;
 *issues/7*) echo 700 ;;
+"api repos/{owner}/{repo}/issues/12 "*) echo 1200 ;;
 *) echo "$*" >>"${0%/*}/created" ;;
 esac
 STUB
   echo 'Body' >"$stub/body"
-  check "ticket.sh create fails when a later step fails" bash -c '! PATH="$1:$PATH" scripts/ticket.sh create task T "$1/body" --tier junior --blocked-by 8 --blocked-by 7 >"$1/out" 2>"$1/err"' _ "$stub"
+  check "ticket.sh create fails when a later step fails" bash -c '! PATH="$1:$PATH" scripts/ticket.sh create task T "$1/body" --tier junior --blocked-by 8 --blocked-by 7 --parent 9 >"$1/out" 2>"$1/err"' _ "$stub"
   check "ticket.sh create still prints the URL" grep -qx 'https://github.com/o/r/issues/12' "$stub/out"
   check "ticket.sh create names only the steps left" diff <(grep '^  ' "$stub/err") <(printf '  scripts/ticket.sh %s\n' 'unready 12' 'block 12 8')
   check "ticket.sh create does the steps that work" grep -q 'issues/12/dependencies/blocked_by -F issue_id=700' "$stub/created"
+  check "ticket.sh create attaches the parent" grep -q 'issues/9/sub_issues -F sub_issue_id=1200' "$stub/created"
+  check "ticket.sh create rejects a bad parent" bash -c '! PATH="$1:$PATH" scripts/ticket.sh create task T "$1/body" --tier junior --parent x 2>/dev/null' _ "$stub"
+  # check and pr-milestone: PR 20 belongs to ticket 5, 21 to a ticket without a
+  # milestone, and 22 to no ticket.
+  cat >"$stub/gh" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+*"--json body"*) printf '## Done when\n\n- [ ] Parses a\\b & c\n- [x] Old item\n- [ ] Prints CSV\n- [ ] Prints JSON\n' ;;
+"issue edit"*) cat >"${0%/*}/ticked" ;;
+"pr view 20"*) echo 5-export ;;
+"pr view 21"*) echo 6-bug ;;
+"pr view 22"*) echo template-update ;;
+"issue view 5 --json milestone"*) echo 'DEST0003: Viewer' ;;
+"issue view 6 --json milestone"*) echo ;;
+*) echo "$*" >>"${0%/*}/edits" ;;
+esac
+STUB
+  for args in "'Prints CSV' 'No such item'" "'Prints CSV' Prints" "'Prints CSV' 'Old item'" "'Prints CSV' CSV" "'Prints CSV' ''"; do
+    check "ticket.sh check refuses: $args" bash -c '! PATH="$1:$PATH" bash -c "scripts/ticket.sh check 3 $2" 2>/dev/null' _ "$stub" "$args"
+  done
+  check "ticket.sh check writes nothing when refusing" test ! -e "$stub/ticked"
+  PATH="$stub:$PATH" scripts/ticket.sh check 3 'Prints JSON' 'a\b & c' || true
+  check "ticket.sh check ticks several items at once" diff "$stub/ticked" <(printf '## Done when\n\n- [x] Parses a\\b & c\n- [x] Old item\n- [ ] Prints CSV\n- [x] Prints JSON\n')
+  check "ticket.sh pr-milestone accepts a ticket without a milestone" env PATH="$stub:$PATH" scripts/ticket.sh pr-milestone 21
+  check "ticket.sh pr-milestone rejects a branch without a ticket" bash -c '! PATH="$1:$PATH" scripts/ticket.sh pr-milestone 22 2>/dev/null' _ "$stub"
+  check "ticket.sh pr-milestone finds the ticket's milestone" env PATH="$stub:$PATH" scripts/ticket.sh pr-milestone 20
+  check "ticket.sh pr-milestone sets only that one" diff "$stub/edits" <(echo 'pr edit 20 --milestone DEST0003: Viewer')
   cat >"$stub/gh" <<'STUB'
 #!/usr/bin/env bash
 cat <<'JSON'
@@ -181,7 +210,6 @@ STUB
     '## Comments' '- ghost (NONE): Hi.')
   check "pr-comments.sh rejects a bad number" bash -c '! PATH="$1:$PATH" scripts/pr-comments.sh x 2>/dev/null' _ "$stub"
   rm -rf "$stub"
-  check "ticket.sh rejects bad milestone" bash -c '! scripts/ticket.sh pr-milestone 1 "not a dest" 2>/dev/null'
 }
 
 # run-copier.sh, the `nix run` wrapper, against a stub copier: only `copy` takes

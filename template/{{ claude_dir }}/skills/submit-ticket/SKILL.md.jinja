@@ -22,7 +22,7 @@ The source of truth is the "Execution sessions" section of `{{ docs_dir }}/workf
    - With git-spice tracking the repository (`git rev-parse --verify --quiet refs/spice/data` exits 0): `gs branch submit --branch <branch> --no-web --no-draft --title "<title>" --body "<description>"`. For a branch that already has a PR, `gs branch submit --branch <branch> --no-web` pushes it, and `scripts/ticket.sh pr-body <number> <description-file>` updates the description. Do not use `gs stack submit` or `gs downstack submit` for new PRs: they prompt once per branch.
    - Otherwise: `git push -u origin <branch>`, then `gh pr create --base <previous-branch> --head <branch> --title "<title>" --body-file <description-file>`.
    - The push and PR calls need network and credentials. If the sandbox blocks them, run them outside it.
-4. **Set the milestone** of the linked issue on each PR: `scripts/ticket.sh pr-milestone <number> "<DESTnnnn: name>"`.
+4. **Set the milestone** on each PR: `scripts/ticket.sh pr-milestone <number>`. It takes the milestone from the ticket the branch names.
 5. **Report** the PR URLs and their bases.
 
 Do not run `gs repo sync` or any merge command here. Merging is the owner's job.

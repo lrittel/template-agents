@@ -16,10 +16,11 @@ Usage: scripts/ticket.sh <command> <args>
 
 Issues:
   create <kind> <title> <body-file> [--tier junior|senior] [--milestone "<name>"]
-         [--blocked-by <nn>]... [--needs-owner]
+         [--blocked-by <nn>]... [--parent <nn>] [--needs-owner]
                                   Create an issue and print its URL. <kind> is task, bug or
                                   planning. A task needs --tier, unless it is a gate
-                                  (--needs-owner, no tier). Starts in Backlog. If a step after the
+                                  (--needs-owner, no tier). --parent attaches it as a
+                                  sub-issue of its slice. Starts in Backlog. If a step after the
                                   creation fails, it prints the commands that finish the job:
                                   run those, and don't create the issue again.
   claim <nn>                      Assign yourself and set the status to In progress.
@@ -27,7 +28,8 @@ Issues:
   unready <nn>                    Set the status back to Backlog, e.g. for a reopened bug.
   comment <nn> <body-file>        Comment the contents of <body-file>.
   body <nn> <body-file>           Replace the issue body with <body-file>. Needs the user's approval.
-  check <nn> <item-text>          Tick the one "- [ ]" line containing <item-text>; fails on 0 or 2+ matches.
+  check <nn> <item-text>...       Tick the one "- [ ]" line containing each <item-text>. Writes nothing
+                                  unless every text matches exactly one line, each a different one.
   block <nn> <blocker-nn>...      Add blocked-by links to an existing issue.
   unblock <nn> <blocker-nn>...    Remove blocked-by links.
   sub-issue <parent-nn> <child-nn>  Attach a ticket to its slice.
@@ -50,7 +52,8 @@ Milestones:
 
 Pull requests:
   pr-base <pr> <branch>           Retarget the PR to <branch>.
-  pr-milestone <pr> <milestone>   Set the PR's milestone, e.g. "DEST0003: Viewer".
+  pr-milestone <pr>               Give the PR the milestone of the ticket its <nn>-<slug> branch names.
+                                  Does nothing if the ticket has none.
   pr-body <pr> <body-file>        Replace the PR description with <body-file>.
 EOF
 }
@@ -79,6 +82,13 @@ link_blocker() {
   local id
   id=$(database_id "$2") || return
   gh api -X POST "repos/{owner}/{repo}/issues/$1/dependencies/blocked_by" -F "issue_id=$id" >/dev/null
+}
+
+# Attach issue $2 to issue $1 as a sub-issue.
+attach_sub_issue() {
+  local id
+  id=$(database_id "$2") || return
+  gh api -X POST "repos/{owner}/{repo}/issues/$1/sub_issues" -F "sub_issue_id=$id" >/dev/null
 }
 
 # Set the status of issue $1 to $2. Status IDs differ per repository, so they are
@@ -149,13 +159,13 @@ comment)
   gh issue comment "$1" --body-file "$2"
   ;;
 create)
-  [[ $# -ge 3 ]] || die "usage: create <kind> <title> <body-file> [--tier junior|senior] [--milestone <name>] [--blocked-by <nn>]... [--needs-owner]"
+  [[ $# -ge 3 ]] || die "usage: create <kind> <title> <body-file> [--tier junior|senior] [--milestone <name>] [--blocked-by <nn>]... [--parent <nn>] [--needs-owner]"
   kind=$1 title=$2 file=$3
   shift 3
   [[ $kind =~ ^(task|bug|planning)$ ]] || die "unknown kind: '$kind' (task, bug or planning)"
   [[ -n $title ]] || die "title must not be empty"
   body_file "$file"
-  tier='' milestone='' needs_owner=false blockers=()
+  tier='' milestone='' parent='' needs_owner=false blockers=()
   while [[ $# -gt 0 ]]; do
     case $1 in
     --tier)
@@ -172,6 +182,12 @@ create)
       [[ $# -ge 2 ]] || die "--blocked-by takes an issue number"
       number "$2"
       blockers+=("$2")
+      shift 2
+      ;;
+    --parent)
+      [[ $# -ge 2 && -z $parent ]] || die "--parent takes one issue number, once"
+      number "$2"
+      parent=$2
       shift 2
       ;;
     --needs-owner)
@@ -206,6 +222,7 @@ create)
   for blocker in ${blockers[@]+"${blockers[@]}"}; do
     (link_blocker "$new" "$blocker") || left+=("scripts/ticket.sh block $new $blocker")
   done
+  [[ -z $parent ]] || (attach_sub_issue "$parent" "$new") || left+=("scripts/ticket.sh sub-issue $parent $new")
   if [[ ${#left[@]} -gt 0 ]]; then
     {
       echo "ticket.sh: #$new was created, but not finished. Don't create it again. Run:"
@@ -241,22 +258,29 @@ body)
   gh issue edit "$1" --body-file "$2"
   ;;
 check)
-  nargs 2 "$@"
+  [[ $# -ge 2 ]] || die "usage: check <nn> <item-text>..."
   number "$1"
-  [[ -n $2 ]] || die "item text must not be empty"
-  current=$(gh issue view "$1" --json body --jq .body)
-  matches=$(printf '%s\n' "$current" | ITEM=$2 awk '/^- \[ \] / && index($0, ENVIRON["ITEM"]) { n++ } END { print n + 0 }')
-  [[ $matches -eq 1 ]] || die "'$2' matches $matches unchecked items in #$1 (need exactly 1)"
-  updated=$(mktemp)
-  printf '%s\n' "$current" | ITEM=$2 awk '/^- \[ \] / && index($0, ENVIRON["ITEM"]) { sub(/\[ \]/, "[x]") } { print }' >"$updated"
-  gh issue edit "$1" --body-file "$updated"
-  rm -f "$updated"
+  n=$1
+  shift
+  current=$(gh issue view "$n" --json body --jq .body)
+  # Find every line before the one write, so a bad item ticks nothing.
+  lines=' '
+  for item in "$@"; do
+    [[ -n $item ]] || die "item text must not be empty"
+    found=$(ITEM=$item awk '/^- \[ \] / && index($0, ENVIRON["ITEM"]) { print NR }' <<<"$current")
+    matches=$(grep -c . <<<"$found" || true)
+    [[ $matches -eq 1 ]] || die "'$item' matches $matches unchecked items in #$n (need exactly 1). Nothing was ticked."
+    [[ $lines != *" $found "* ]] || die "'$item' matches the same line as another item. Nothing was ticked."
+    lines+="$found "
+  done
+  LINES_TO_TICK=$lines awk 'index(ENVIRON["LINES_TO_TICK"], " " NR " ") { sub(/\[ \]/, "[x]") } { print }' <<<"$current" |
+    gh issue edit "$n" --body-file -
   ;;
 sub-issue)
   nargs 2 "$@"
   number "$1"
   number "$2"
-  gh api -X POST "repos/{owner}/{repo}/issues/$1/sub_issues" -F "sub_issue_id=$(database_id "$2")" >/dev/null
+  attach_sub_issue "$1" "$2"
   ;;
 milestone-create)
   nargs 2 "$@"
@@ -346,10 +370,17 @@ pr-base)
   gh pr edit "$1" --base "$2"
   ;;
 pr-milestone)
-  nargs 2 "$@"
+  nargs 1 "$@"
   number "$1"
-  [[ $2 =~ ^DEST[0-9]{4}:\ .+$ ]] || die "not a destination milestone: '$2'"
-  gh pr edit "$1" --milestone "$2"
+  branch=$(gh pr view "$1" --json headRefName --jq .headRefName)
+  [[ $branch =~ ^([0-9]+)- ]] || die "the branch of PR #$1 names no ticket: '$branch'"
+  n=${BASH_REMATCH[1]}
+  milestone=$(gh issue view "$n" --json milestone --jq '.milestone.title // ""')
+  if [[ -z $milestone ]]; then
+    echo "#$n has no milestone, so PR #$1 gets none."
+  else
+    gh pr edit "$1" --milestone "$milestone"
+  fi
   ;;
 pr-body)
   nargs 2 "$@"

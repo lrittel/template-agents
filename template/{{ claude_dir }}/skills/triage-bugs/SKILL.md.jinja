@@ -15,7 +15,7 @@ A checklist for "Bugs" in `{{ docs_dir }}/workflow.md`. The outcomes, rules, and
    - **Needs info:** write the question for the reporter to a file under `$TMPDIR`, then `scripts/ticket.sh comment <nn> <file>`.
    - **Blocked:** answer the question now, or open a `kind:planning` ticket and add a blocked-by link.
    - **Closed:** confirm with the user first. Then `scripts/ticket.sh close <nn> not-planned`, or `scripts/ticket.sh close <nn> duplicate <original>`, which also comments the link to the original. A bug that is really a new want gets an intent first (`capture-intent`, with the user as author, or the reporter if the user names them). Then write a comment naming the `INTnnnn` to a file under `$TMPDIR`, run `scripts/ticket.sh comment <nn> <file>`, and close it as not planned.
-3. Once the user approves a Ready bug, set it to Todo, and add `priority:critical` if it is critical: `scripts/ticket.sh ready <nn>`, or `scripts/ticket.sh ready <nn> --critical`.
+3. Ask the user to approve each Ready bug. Collect the answers first, then set all the approved bugs to Todo in one call: `scripts/ticket.sh ready <nn>...`. Critical bugs need a call of their own, `scripts/ticket.sh ready <nn>... --critical`, because the flag adds `priority:critical` to every number in the call.
 4. A reopened bug that is not in Backlog goes back to triage: move it there with `scripts/ticket.sh unready <nn>`.
 
 ## Bugs found during execution
