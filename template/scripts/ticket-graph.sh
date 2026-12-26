@@ -5,7 +5,7 @@
 #
 # Each entry: number, title, kind, tier, gate, status, ready, needsOwner, critical,
 # milestone, assignees, parent, hasDoneWhen, adrs, dests, paths, components,
-# blockedBy (number, open, kind), branches, prs.
+# blockedBy (number, open, kind), branches, prs, reviewed, finished.
 set -euo pipefail
 
 # The $owner/$repo/$endCursor below are GraphQL variables, not shell ones.
@@ -24,6 +24,7 @@ query($owner: String!, $repo: String!, $endCursor: String) {
         milestone { title }
         assignees(first: 5) { nodes { login } }
         parent { number }
+        comments(last: 50) { nodes { body viewerDidAuthor } }
         blockedBy(first: 20) {
           nodes { number state title labels(first: 10) { nodes { name } } }
         }
@@ -33,8 +34,9 @@ query($owner: String!, $repo: String!, $endCursor: String) {
 }'
 
 issues=$(gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -f query="$query")
-prs=$(gh pr list --state open --limit 200 --json number,headRefName,baseRefName,isDraft)
-branches=$(git for-each-ref --format='%(refname:short)' refs/heads | jq -R . | jq -s .)
+prs=$(gh pr list --state open --limit 200 --json number,headRefName,baseRefName,isDraft,body)
+branches=$(git for-each-ref --format='%(refname:short) %(objectname)' refs/heads |
+  jq -R 'split(" ") | {name: .[0], sha: .[1]}' | jq -s .)
 
 jq -s --argjson prs "$prs" --argjson branches "$branches" '
   def kind_of($labels; $title):
@@ -47,6 +49,15 @@ jq -s --argjson prs "$prs" --argjson branches "$branches" '
   | map(
       (.labels.nodes | map(.name)) as $labels
       | .number as $n
+      | [$branches[] | select(.name | startswith("\($n)-"))] as $own
+      # The commit of the last `ticket.sh reviewed` record. Only the comments of
+      # the user running this count: anyone can comment on a public repository.
+      | ([.comments.nodes[] | select(.viewerDidAuthor) | .body
+          | capture("^Review passed at (?<sha>[0-9a-f]{40})") | .sha] | last) as $passed
+      | ($passed != null and any($own[]; .sha == $passed)) as $reviewed
+      | [$prs[] | select(.headRefName | startswith("\($n)-"))
+          | (.body // "" | test("\\b(close[sd]?|fix(e[sd])?|resolve[sd]?) #\($n)\\b"; "i")) as $completes
+          | del(.body) + {completes: $completes}] as $own_prs
       # Paths are the code spans that look like a path or a file name.
       | ([.body // "" | scan("`([^` ]+)`") | .[0]
           | select(test("/|^[^/]+\\.[A-Za-z]{1,5}$|^Justfile$"))] | unique) as $paths
@@ -76,8 +87,13 @@ jq -s --argjson prs "$prs" --argjson branches "$branches" '
             .blockedBy.nodes[]
             | {number, open: (.state == "OPEN"), kind: kind_of(.labels.nodes | map(.name); .title)}
           ],
-          branches: [$branches[] | select(startswith("\($n)-"))],
-          prs: [$prs[] | select(.headRefName | startswith("\($n)-"))]
+          branches: [$own[].name],
+          prs: $own_prs,
+          # A branch still sits at the commit that passed review.
+          reviewed: $reviewed,
+          # The work is done and only waits for a submit or a merge: reviewed, or
+          # an open PR that completes the ticket and is not a draft.
+          finished: ($reviewed or any($own_prs[]; .completes and (.isDraft | not)))
         }
     )
 ' <<<"$issues"

@@ -101,7 +101,7 @@ check_scripts() {
   check "ticket.sh rejects bad number" bash -c '! scripts/ticket.sh claim abc 2>/dev/null'
   check "ticket.sh rejects bad tier" bash -c '! scripts/ticket.sh tier 1 middle 2>/dev/null'
   check "ticket.sh body rejects missing file" bash -c '! scripts/ticket.sh body 1 /nonexistent 2>/dev/null'
-  for c in create block unblock body check tier sub-issue milestone-create milestone-close; do
+  for c in reviewed create block unblock body check tier sub-issue milestone-create milestone-close; do
     check "ticket.sh usage lists $c" bash -c "scripts/ticket.sh help | grep -qE '^  $c '"
   done
   # create validates before it calls gh, so these refusals need no network.
@@ -146,6 +146,56 @@ STUB
   check "ticket.sh unready sets Backlog" diff "$stub/calls" <(echo 'status issue=I4 status=Backlog')
   rm -rf "$stub"
   check "ticket.sh rejects bad milestone" bash -c '! scripts/ticket.sh pr-milestone 1 "not a dest" 2>/dev/null'
+}
+
+# ticket-graph.sh and `ticket.sh reviewed` against a stub gh, in a fixture
+# repository: a recorded pass makes a ticket finished until its branch moves.
+check_ticket_graph() {
+  local t root out sha
+  root=$PWD
+  t=$(mktemp -d)
+  mkdir "$t/bin" "$t/repo"
+  cat >"$t/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+here=${0%/*}
+case "$1 $2" in
+"api graphql") cat "$here/issues.json" ;;
+"pr list") cat "$here/prs.json" ;;
+"issue comment") cat >"$here/comment" ;;
+esac
+STUB
+  chmod +x "$t/bin/gh"
+  (
+    cd "$t/repo"
+    git init --quiet --initial-branch=main
+    git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit --quiet --allow-empty -m base
+    git branch 1-reviewed
+    git branch 2-forged
+    git branch 3-moved
+    git branch 12-other
+  )
+  echo 'Reviewer: junior-reviewer' >"$t/details"
+  check "ticket.sh reviewed records a pass" bash -c 'cd "$1/repo" && PATH="$1/bin:$PATH" "$2/scripts/ticket.sh" reviewed 1 1-reviewed "$1/details"' _ "$t" "$root"
+  sha=$(git -C "$t/repo" rev-parse main)
+  check "ticket.sh reviewed names the commit" diff "$t/bin/comment" <(printf 'Review passed at %s\n\nReviewer: junior-reviewer\n' "$sha")
+  check "ticket.sh reviewed refuses another ticket's branch" bash -c 'cd "$1/repo" && ! PATH="$1/bin:$PATH" "$2/scripts/ticket.sh" reviewed 1 12-other "$1/details" 2>/dev/null' _ "$t" "$root"
+
+  jq -n --rawfile pass "$t/bin/comment" '
+    def issue($n; $comments): {number: $n, title: "T\($n)", body: "## Done when\r\n\r\n- [ ] x",
+      status: {name: "In progress"}, labels: {nodes: [{name: "kind:task"}]}, milestone: null,
+      assignees: {nodes: []}, parent: null, blockedBy: {nodes: []}, comments: {nodes: $comments}};
+    {data: {repository: {issues: {nodes: [
+      issue(1; [{body: $pass, viewerDidAuthor: true}, {body: "later remark", viewerDidAuthor: true}]),
+      issue(2; [{body: $pass, viewerDidAuthor: false}]),
+      issue(3; [{body: ("Review passed at " + "0" * 40), viewerDidAuthor: true}]),
+      issue(4; []), issue(5; []), issue(6; [])]}}}}' >"$t/bin/issues.json"
+  jq -n '[[4, false, "Closes #4"], [5, true, "Closes #5"], [6, false, "Refs #6, closes #60"]]
+    | map({number: (.[0] + 100), headRefName: "\(.[0])-x", baseRefName: "main", isDraft: .[1], body: .[2]})' >"$t/bin/prs.json"
+  out=$(cd "$t/repo" && PATH="$t/bin:$PATH" "$root/scripts/ticket-graph.sh") || true
+  check "ticket-graph: only the user's own record at the branch's commit counts" jq -e 'map(select(.reviewed) | .number) == [1]' <<<"$out"
+  check "ticket-graph: finished is reviewed, or a non-draft PR that closes the ticket" jq -e 'map(select(.finished) | .number) == [1, 4]' <<<"$out"
+  check "ticket-graph: branches and Done when are found" jq -e '.[0].branches == ["1-reviewed"] and all(.[]; .hasDoneWhen)' <<<"$out"
+  rm -rf "$t"
 }
 
 # The settings fragment is merged in, and a second install run changes nothing.

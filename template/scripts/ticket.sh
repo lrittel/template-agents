@@ -33,6 +33,9 @@ Issues:
   escalate <nn> <agent> <reason>  Record an escalation to tier:senior as a comment.
   promote <nn>                    Relabel tier:junior to tier:senior.
   needs-owner <nn> <body-file>    Comment <body-file> and add needs:owner.
+  reviewed <nn> <branch> <body-file>
+                                  Record that <branch>, which completes the ticket, passed review at its
+                                  current commit, with <body-file> as details. ticket-graph.sh reads it.
   close <nn> completed            Close as completed.
   close <nn> not-planned          Close as not planned. Needs the user's approval.
   close <nn> duplicate <orig>     Comment the original, close as duplicate. Needs the user's approval.
@@ -278,6 +281,16 @@ needs-owner)
   body_file "$2"
   gh issue comment "$1" --body-file "$2"
   gh issue edit "$1" --add-label needs:owner
+  ;;
+reviewed)
+  nargs 3 "$@"
+  number "$1"
+  [[ $2 == "$1"-* ]] || die "not a branch of #$1: '$2'"
+  body_file "$3"
+  # Resolved here, so no agent has to copy a hash.
+  sha=$(git rev-parse --verify --quiet "refs/heads/$2^{commit}") || die "no local branch '$2'"
+  # ticket-graph.sh matches this first line: change both together.
+  { printf 'Review passed at %s\n\n' "$sha" && cat "$3"; } | gh issue comment "$1" --body-file -
   ;;
 close)
   [[ $# -ge 2 ]] || die "usage: close <nn> completed|not-planned|duplicate <orig>"

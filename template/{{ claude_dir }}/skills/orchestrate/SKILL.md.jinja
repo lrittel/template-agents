@@ -17,7 +17,8 @@ Run `scout` for the resume survey and the ticket graph. Report, in a few lines:
 
 - tickets with `needs:owner`, and what each waits for,
 - PRs whose base has merged (they need `restack-stack`),
-- branches and tickets already in progress.
+- branches and tickets already in progress,
+- finished tickets that have no PR yet.
 
 Continue unfinished work first: a ticket with a branch or a claim keeps its place in its stack. Uncommitted changes on a ticket's branch are an interrupted implementer's work: continue from them, and never stash or reset.
 
@@ -41,26 +42,28 @@ Planning needs the user, so it must not interrupt a run. If tickets are eligible
 5. If the argument is `plan`, stop here: add no labels.
 6. Set the picked candidates to Todo in one call: `scripts/ticket.sh ready <nn>...`. Picking a ticket is the user's approval, as "Status" in `workflow.md` describes. Never do this for a ticket the user did not pick.
 7. Order the picked planning tickets. A ticket comes after the tickets that block it, or whose answers it plainly needs. Otherwise order by ticket number. Invoke `planning-session` once per ticket, in that order.
-8. Survey again, because statuses and planning change what is Ready, and go on to step 3. If the user picked nothing, say that nothing is eligible and stop.
+8. Survey again, because statuses and planning change what is Ready, and go on to step 3. If the user picked nothing, say that nothing is eligible. Then go to step 6 if finished tickets have no PR yet, and stop otherwise.
 
 ## 3. Compute the stacks
 
 Work from the `scout` ticket graph.
 
-**Eligible ticket:** open, `kind:task`, Ready as "Tasks" in `workflow.md` defines it (the ticket graph reports it as `ready`), unassigned or assigned to the user, no `needs:owner`, and every blocker is closed or is itself eligible.
+**Finished ticket:** open, and reported as `finished` by the ticket graph: its branch passed review, or a non-draft PR completes it. It only waits for a submit or a merge. Never execute it again.
 
-**Waiting ticket:** open, but blocked by something that is open and not eligible: a gate, a planning ticket, or a ticket that is not Ready. List it under *Waiting*, with its blocker. A gate ends every stack that passes through it.
+**Eligible ticket:** open, not finished, `kind:task`, Ready as "Tasks" in `workflow.md` defines it (the ticket graph reports it as `ready`), unassigned or assigned to the user, no `needs:owner`, and every blocker is closed, finished, or itself eligible.
+
+**Waiting ticket:** open, but blocked by something that is open and neither finished nor eligible: a gate, a planning ticket, or a ticket that is not Ready. List it under *Waiting*, with its blocker. A gate ends every stack that passes through it.
 
 Then build the stacks:
 
-1. Treat blocked-by links between eligible tickets as edges. Each connected group of tickets is one stack. Tickets with no links to others are one-ticket stacks.
+1. Treat blocked-by links between eligible and finished tickets as edges. A finished ticket keeps its place, because the tickets above it stack on its branch. Each connected group of tickets is one stack. Tickets with no links to others are one-ticket stacks.
 2. Order each stack from the bottom up: a ticket comes after its blockers. Break ties by issue number.
 3. If a stack branches (two tickets share a blocker, or one ticket has two blockers), linearise it in that order and flag it. Do not split it.
 4. Warn when two stacks name the same component or path, as overlapping work will conflict when the PRs merge. Do not merge the stacks because of it.
 
 ## 4. Print the stacks
 
-Print one block per stack, bottom to top: ticket number, title, tier, and the branch or PR it already has. Then print *Waiting* and *Overlap warnings*. If nothing is eligible and no planning is wanted, say so and stop.
+Print one block per stack, bottom to top: ticket number, title, tier, the branch or PR it already has, and whether it is finished. Then print *Waiting* and *Overlap warnings*. If nothing is eligible and no planning is wanted, say so and stop.
 
 Do not ask for confirmation: the run must not wait for the user. Stacks run one at a time: stacks with a `priority:critical` ticket first, then the stack with the lowest ticket number.
 
@@ -68,7 +71,7 @@ If the argument is `plan`, stop here and change nothing: claim no ticket, create
 
 ## 5. Execute
 
-For each stack, in the order agreed, each ticket from the bottom up:
+For each stack, in the order agreed, each eligible ticket from the bottom up:
 
 - Invoke `execute-ticket` for each ticket, and say it is called by `orchestrate`. Give it the ticket number, its base branch, and whether the branch completes the ticket. The base of the first ticket of every stack is `{{ trunk_branch }}`, and of each later ticket the one below it.
 - Do not push and do not open PRs.
@@ -77,7 +80,7 @@ A stop (`needs:owner`, two failed reviews, blocked-env, a senior implementer tha
 
 ## 6. Wrap up
 
-When no eligible ticket is left, print a summary table, one row per stack:
+When no eligible ticket is left, print a summary table, one row per stack, including stacks from earlier runs whose finished tickets have no PR yet:
 
 | Stack | Tickets done | Stopped at | Verdicts | Decisions taken | Waiting on you |
 

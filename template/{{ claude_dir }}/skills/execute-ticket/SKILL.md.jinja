@@ -13,7 +13,7 @@ When `orchestrate` invokes this skill, it has already surveyed the tracker and c
 
 ## Resume
 
-Before the first ticket, run `scout` for a resume survey. A branch, commit, or PR for a ticket may already exist from an earlier session: continue from it rather than starting over. Report tickets with `needs:owner` and stacks whose base has merged first.
+Before the first ticket, run `scout` for a resume survey. A branch, commit, or PR for a ticket may already exist from an earlier session: continue from it rather than starting over. A ticket the ticket graph reports as `finished` needs no work: say so, and offer `submit-ticket` if it has no PR. Report tickets with `needs:owner` and stacks whose base has merged first.
 
 ## Per ticket
 
@@ -29,7 +29,7 @@ Run the tickets one at a time, in the order given. Each branch stacks on the pre
    - **done** from `senior-implementer` after an escalation of a `tier:junior` ticket: relabel the ticket (below).
    - **blocked** from `senior-implementer`: an expensive question or a blocker the senior tier could not clear either. Comment it with the recommended answer on the issue, add `needs:owner`, and stop.
 5. **Review.** Run the reviewer of the ticket's tier. Give `junior-reviewer` the decisions a senior implementer settled on this ticket.
-   - **pass:** go on.
+   - **pass:** if the branch completes the ticket, record it, so that a later session doesn't work the ticket again. Write the reviewer's agent, what it could not check, and the decisions taken to a file under `$TMPDIR`, then run `scripts/ticket.sh reviewed <nn> <branch> <file>`. The record holds for the branch's current commit only: after any new commit, review and record again.
    - **escalate** from `junior-reviewer`: record the escalation and relabel the ticket (below), then run `senior-reviewer` on the branch with the junior reviewer's report. Its verdict replaces this one. It doesn't count as a fail.
    - **fail:** run `senior-implementer` with the findings, then review again. After two fails, comment the findings, add `needs:owner`, and stop.
    - **blocked-env:** comment the exact fix, add `needs:owner`, and stop. It doesn't count as a fail.

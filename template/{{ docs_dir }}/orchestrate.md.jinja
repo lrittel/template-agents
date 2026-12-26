@@ -50,13 +50,15 @@ flowchart TD
 
 ## Stacks
 
-A ticket is **eligible** when it is open, is a `kind:task`, is Ready as [Tasks](workflow.md#tasks) defines it, is unassigned or assigned to you, has no `needs:owner`, and every blocker is closed or itself eligible.
+A ticket is **finished** when its branch passed review or a non-draft PR completes it, but it is still open. It waits for a submit or a merge and is never worked again.
 
-A ticket that is blocked by something open and not eligible, such as a gate, a planning ticket, or a ticket that is not Ready, is **waiting**. A gate ends every stack that passes through it.
+A ticket is **eligible** when it is open, is not finished, is a `kind:task`, is Ready as [Tasks](workflow.md#tasks) defines it, is unassigned or assigned to you, has no `needs:owner`, and every blocker is closed, finished, or itself eligible.
+
+A ticket that is blocked by something open that is neither finished nor eligible, such as a gate, a planning ticket, or a ticket that is not Ready, is **waiting**. A gate ends every stack that passes through it.
 
 The stacks are built like this:
 
-- Blocked-by links between eligible tickets are the edges, and each connected group is one stack. A ticket with no links is a stack of one.
+- Blocked-by links between eligible and finished tickets are the edges, and each connected group is one stack. A ticket with no links is a stack of one.
 - A stack is ordered bottom-up, so each ticket comes after its blockers. Ties break by issue number.
 - A stack that branches is linearised in that order and flagged, not split.
 - Two stacks that name the same component or path get an overlap warning, because their PRs will conflict when they merge. They are not merged into one stack.
@@ -67,7 +69,7 @@ Independent stacks matter even though they run one at a time. A stack that stops
 
 A stop ends its stack only, and the run goes on with the next one. The causes are an expensive question, two failed reviews, a blocked environment, and an escalation that cannot be settled. In each case the ticket carries `needs:owner` and a comment. A ticket above a stopped one does not start.
 
-A run can end at any point, whether by `/wrap-up`, a usage limit, or a closed terminal. The state lives in the tracker, so the next run needs no memory of this one: claims are assignees, work is on `<nn>-<slug>` branches, and the survey finds both. Uncommitted changes on a ticket's branch are an interrupted implementer's work. The next run continues from them and never stashes or resets.
+A run can end at any point, whether by `/wrap-up`, a usage limit, or a closed terminal. The state lives in the tracker, so the next run needs no memory of this one: claims are assignees, work is on `<nn>-<slug>` branches, passed reviews are comments on the issue, and the survey finds all three. Uncommitted changes on a ticket's branch are an interrupted implementer's work. The next run continues from them and never stashes or resets.
 
 ## What it does not do
 
