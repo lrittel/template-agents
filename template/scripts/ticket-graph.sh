@@ -3,7 +3,7 @@
 # builds its stacks from (see .claude/agents/scout.md). Read-only: it queries
 # GitHub and lists the local branches, and changes nothing.
 #
-# Each entry: number, title, kind, tier, gate, ready, needsOwner, critical,
+# Each entry: number, title, kind, tier, gate, status, ready, needsOwner, critical,
 # milestone, assignees, parent, hasDoneWhen, adrs, dests, paths, components,
 # blockedBy (number, open, kind), branches, prs.
 set -euo pipefail
@@ -19,6 +19,7 @@ query($owner: String!, $repo: String!, $endCursor: String) {
         number
         title
         body
+        status { name }
         labels(first: 20) { nodes { name } }
         milestone { title }
         assignees(first: 5) { nodes { login } }
@@ -55,7 +56,9 @@ jq -s --argjson prs "$prs" --argjson branches "$branches" '
           kind: kind_of($labels; .title),
           tier: ($labels | map(select(startswith("tier:")) | ltrimstr("tier:")) | first // null),
           gate: (.title | startswith("Gate:")),
-          ready: ($labels | index("status:ready") != null),
+          status: .status.name,
+          # Approved: Todo, or a later status that work on it has set.
+          ready: (.status.name | IN("Todo", "In progress", "In review")),
           needsOwner: ($labels | index("needs:owner") != null),
           critical: ($labels | index("priority:critical") != null),
           milestone: .milestone.title,

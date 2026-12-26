@@ -22,7 +22,7 @@ flowchart TD
     stacks --> any{"Any eligible<br>ticket?"}
 
     any -- no --> offer["Checklist: candidate tickets to approve,<br>and Ready planning tickets"]
-    offer -- "tickets picked" --> label["Add status:ready<br>to the picked tickets"]
+    offer -- "tickets picked" --> label["Set the picked tickets<br>to Todo"]
     label --> survey
     offer -- "planning picked" --> planning["planning-session per ticket,<br>blockers first, then by number"]
     planning --> survey
@@ -73,6 +73,6 @@ A run can end at any point, whether by `/wrap-up`, a usage limit, or a closed te
 
 - It does not write code or tests. Agents do, and the orchestrator keeps its context small.
 - It does not push, open PRs, or merge, until you pick stacks at wrap-up. Even then it never merges.
-- It does not add `status:ready` to a ticket you have not picked.
+- It does not set a ticket you have not picked to Todo.
 - It does not run stacks in parallel. Parallel stacks would need a working tree each, which the sandbox makes awkward.
 - It does not start a planning session or a destination review unasked.

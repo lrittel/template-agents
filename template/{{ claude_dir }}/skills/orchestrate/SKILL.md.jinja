@@ -33,21 +33,21 @@ Planning work is due when any of these hold:
 Planning needs the user, so it must not interrupt a run. If tickets are eligible, do not ask: note the planning work for the wrap-up and go on. If nothing is eligible, show the checklist below. Never start a planning session unasked.
 
 1. Build the checklist from the `scout` ticket graph, in two parts:
-   - **Candidate tickets:** open `kind:task` tickets without `status:ready` that have a "Done when" checklist and a tier label, are unassigned or assigned to the user, and have no `needs:owner`. For each: number, title, tier, and open blockers.
-   - **Ready planning tickets:** open `kind:planning` tickets with `status:ready`. For each: number, title, and blockers.
-2. Under the checklist, list without numbers: *Needs planning* (open `kind:task` tickets without `status:ready` that lack a "Done when" checklist or a tier), Backlog bugs, and `needs:owner` items that wait. These can't be picked.
+   - **Candidate tickets:** open `kind:task` tickets that are not `ready` but have a "Done when" checklist and a tier label, are unassigned or assigned to the user, and have no `needs:owner`. For each: number, title, tier, and open blockers.
+   - **Ready planning tickets:** open `kind:planning` tickets that are `ready`. For each: number, title, and blockers.
+2. Under the checklist, list without numbers: *Needs planning* (open `kind:task` tickets that are not `ready` and lack a "Done when" checklist or a tier), Backlog bugs, and `needs:owner` items that wait. These can't be picked.
 3. Ask the user to pick. With four entries or fewer in total, use one multi-select question. With more, print the checklist as a numbered Markdown list and ask the user to reply with the numbers, because a question takes at most four options.
 4. Check the picked candidates. When one has an open blocker that is a candidate too and was not picked, add the blocker to the picks and say so. When the blocker can't be picked, warn that the ticket will wait.
 5. If the argument is `plan`, stop here: add no labels.
-6. Add `status:ready` to the picked candidates in one call: `scripts/ticket.sh ready <nn>...`. Picking a ticket is the user's approval, as "Status" in `workflow.md` describes. Never add the label to a ticket the user did not pick.
+6. Set the picked candidates to Todo in one call: `scripts/ticket.sh ready <nn>...`. Picking a ticket is the user's approval, as "Status" in `workflow.md` describes. Never do this for a ticket the user did not pick.
 7. Order the picked planning tickets. A ticket comes after the tickets that block it, or whose answers it plainly needs. Otherwise order by ticket number. Invoke `planning-session` once per ticket, in that order.
-8. Survey again, because labels and planning change what is Ready, and go on to step 3. If the user picked nothing, say that nothing is eligible and stop.
+8. Survey again, because statuses and planning change what is Ready, and go on to step 3. If the user picked nothing, say that nothing is eligible and stop.
 
 ## 3. Compute the stacks
 
 Work from the `scout` ticket graph.
 
-**Eligible ticket:** open, `kind:task`, Ready as "Tasks" in `workflow.md` defines it (it carries `status:ready`), unassigned or assigned to the user, no `needs:owner`, and every blocker is closed or is itself eligible.
+**Eligible ticket:** open, `kind:task`, Ready as "Tasks" in `workflow.md` defines it (the ticket graph reports it as `ready`), unassigned or assigned to the user, no `needs:owner`, and every blocker is closed or is itself eligible.
 
 **Waiting ticket:** open, but blocked by something that is open and not eligible: a gate, a planning ticket, or a ticket that is not Ready. List it under *Waiting*, with its blocker. A gate ends every stack that passes through it.
 

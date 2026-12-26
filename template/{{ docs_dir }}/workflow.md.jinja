@@ -13,22 +13,24 @@ GitHub holds the units of work:
 - **Issues** for slices and tickets. Tickets are sub-issues of a slice, or sit directly under the milestone.
 - **Blocked by** links for dependencies.
 - **Assignees** are the claim. Assigning an issue marks it as taken.
-- **Labels** for kinds (`kind:task`, `kind:bug`, `kind:planning`), for [tiers](#tiers) (`tier:junior`, `tier:senior`), for `needs:owner`, for `status:ready`, and for `priority:critical`. `scripts/agents-workflow/setup-github-labels.sh` creates them.
+- **Issue statuses** record approval and progress (see [Status](#status)).
+- **Labels** for kinds (`kind:task`, `kind:bug`, `kind:planning`), for [tiers](#tiers) (`tier:junior`, `tier:senior`), for `needs:owner`, and for `priority:critical`. `scripts/agents-workflow/setup-github-labels.sh` creates them.
 
 ### Status
 
-A ticket's status follows from the issue itself. Only Ready is set by hand, because it records your approval:
+A ticket's status is GitHub's issue status field, not a Projects field. Only Todo is set by hand, because it records your approval:
 
-| Status      | Signal                                        |
-| ----------- | --------------------------------------------- |
-| Backlog     | Open, without `status:ready`.                 |
-| Ready       | Open, with `status:ready`, and unassigned.    |
-| In progress | Open and assigned. The assignee is the claim. |
-| Done        | Closed as completed.                          |
+| Status      | Meaning                                                  |
+| ----------- | -------------------------------------------------------- |
+| Backlog     | Not approved. New tickets start here.                    |
+| Todo        | Ready: approved, and open to be claimed if unassigned.   |
+| In progress | Claimed. `ticket.sh claim` sets it.                      |
+| In review   | A PR is open. GitHub sets it.                            |
+| Done        | Closed as completed.                                     |
 
-An agent adds `status:ready` only after you approve the ticket: in a planning session, or by picking it from the checklist that `orchestrate` shows when nothing is Ready (see [Orchestrate](orchestrate.md)). A reopened issue keeps its labels. Remove `status:ready` from a reopened bug, so it goes back to triage. Every session type can read and set labels with `gh` or the GitHub MCP, so no project board, workflow, or extra token keeps the status in sync.
+An agent sets Todo only after you approve the ticket: in a planning session, or by picking it from the checklist that `orchestrate` shows when nothing is Ready (see [Orchestrate](orchestrate.md)). GitHub also moves statuses on its own: assigning a person sets Todo, so **don't assign a ticket you haven't approved**. Move a reopened bug back to Backlog, so it goes back to triage.
 
-Filters: [Ready](https://github.com/{{ github_repo }}/issues?q=is%3Aopen+label%3Astatus%3Aready+no%3Aassignee), [In progress](https://github.com/{{ github_repo }}/issues?q=is%3Aopen+is%3Aissue+assignee%3A*), [Backlog](https://github.com/{{ github_repo }}/issues?q=is%3Aopen+is%3Aissue+-label%3Astatus%3Aready).
+Filters: [Ready](https://github.com/{{ github_repo }}/issues?q=is%3Aopen+status%3Atodo+no%3Aassignee), [In progress](https://github.com/{{ github_repo }}/issues?q=is%3Aopen+status%3A%22in+progress%22), [Backlog](https://github.com/{{ github_repo }}/issues?q=is%3Aopen+status%3Abacklog).
 
 ### Waiting on you
 
@@ -49,13 +51,13 @@ Create tickets from the [Task issue template]({{ root }}.github/ISSUE_TEMPLATE/t
 - **Done when**: the acceptance criteria as a checklist.
 - **Decisions**: the ID of each ADR (`ADRnnnn`) the ticket depends on.
 
-A ticket is **Ready** when its acceptance criteria are written, it has a [tier](#tiers), it has no open blocking question, and you have approved it. Approval adds the `status:ready` label (see [Status](#status)).
+A ticket is **Ready** when its acceptance criteria are written, it has a [tier](#tiers), it has no open blocking question, and you have approved it. Approval sets its status to Todo (see [Status](#status)).
 
 ## Bugs
 
 Bugs are filed with the [Bug issue template]({{ root }}.github/ISSUE_TEMPLATE/bug.md). They start in Backlog. A planning session triages each one, and triage ends in one of four outcomes:
 
-- **Ready:** the bug is reproduced and the fix is clear. The issue becomes a ticket: add a "Done when" checklist, a tier, links to any decisions, and, once you approve it, `status:ready`. Add a destination only if the bug blocks one. A fix that needs several tickets becomes a slice.
+- **Ready:** the bug is reproduced and the fix is clear. The issue becomes a ticket: add a "Done when" checklist, a tier, links to any decisions, and, once you approve it, the status Todo. Add a destination only if the bug blocks one. A fix that needs several tickets becomes a slice.
 - **Needs info:** the bug can't be reproduced yet. It stays in Backlog with a comment asking the reporter for what's missing.
 - **Blocked by an open question:** the fix depends on an open question. Answer it in a planning session, or open a `kind:planning` ticket for it and add a blocked-by link to that.
 - **Closed:** the bug is out of scope or a duplicate. Close it as "not planned" or as a duplicate, linking the original. A "bug" that is really a new want (the software works as built, but not as needed) is captured as an [intent](planning.md#intents) with `capture-intent`, and closed as not planned with a comment naming the `INTnnnn`.
@@ -83,7 +85,7 @@ A planning session is you and an agent working out scope. It decides which inten
 
 - Wants are captured as [intents](planning.md#intents) first, with `capture-intent`, at any time. A planning session goes through the draft intents after bug triage, and accepts each into a destination, rejects it, or leaves it as a draft.
 - A planning session claims its planning ticket the same way an execution session claims a ticket. See [Planning tickets](planning.md#planning-tickets).
-- The agent adds `status:ready` to a ticket once you approve it in the session, and not before.
+- The agent sets a ticket to Todo once you approve it in the session, and not before.
 - Open questions and decisions are updated on the destination page in the same session.
 - New destinations are created in the session too, from accepted intents, once you approve their goal, following [Creating a destination](planning.md#creating-a-destination).
 
@@ -93,9 +95,9 @@ An execution session takes Ready tickets and turns them into PRs.
 
 - **Entry point.** The `orchestrate` skill runs the whole loop: it surveys the tracker, groups the eligible tickets into stacks (tickets linked by blocked-by links share a stack, ordered bottom-up), works the stacks one at a time, and ends with a summary. It asks you nothing until that summary, so it can run in the background. `orchestrate plan` only prints the stacks. `/wrap-up` ends a run after the current ticket, and `/wrap-up now` stops as soon as the running agent returns. See [Orchestrate](orchestrate.md).
 - **Resume from the tracker.** A session starts by having `scout` survey the state: open issues assigned to it, issues with `needs:owner`, open PRs and their bases, and the branch stack. It continues with the first unfinished ticket, rather than relying on what an earlier session remembered.
-- **Claim first.** Before any work, the agent assigns itself to the ticket with `scripts/ticket.sh claim <nn>`. The assignee makes the ticket In progress.
+- **Claim first.** Before any work, the agent assigns itself to the ticket with `scripts/ticket.sh claim <nn>`. The command also sets the status to In progress.
 - **Tracker writes go through `scripts/ticket.sh`.** Agents change labels, assignees, comments, and PR fields with its subcommands rather than raw `gh` calls, so each step can be allowed or confirmed on its own in the Claude Code permission rules. Raw `gh issue create/edit/close/comment` and `gh pr edit` are denied, so a sandboxed `gh` can't bypass those rules. Run the script without arguments for the list.
-  - `create <kind> <title> <file> [--tier ...] [--milestone ...] [--blocked-by <nn>] [--needs-owner]` files a ticket and prints its URL. A task needs a tier, unless it is a gate (`--needs-owner`); a planning ticket and a gate take none. It never sets `status:ready`: approval stays with `ready`.
+  - `create <kind> <title> <file> [--tier ...] [--milestone ...] [--blocked-by <nn>] [--needs-owner]` files a ticket and prints its URL. A task needs a tier, unless it is a gate (`--needs-owner`); a planning ticket and a gate take none. The ticket starts in Backlog: approval stays with `ready`.
   - `block`, `unblock` and `sub-issue` take issue numbers and look up the IDs the API needs.
   - `body <nn> <file>` replaces an issue body, so it overwrites: read the current body first (`gh issue view <nn> --json body`) and write back the full new text. It asks for the user's approval, because it rewrites text the owner wrote. `check <nn> <item text>` ticks one "Done when" item and changes nothing else, so prefer it for that.
   - `tier <nn> junior|senior` sets the tier label, including the first one on an untiered ticket.

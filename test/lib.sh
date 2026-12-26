@@ -118,13 +118,32 @@ check_scripts() {
   # A stub gh records the calls, so `ready` runs without network.
   local stub
   stub=$(mktemp -d)
-  printf '#!/usr/bin/env bash\necho "$*" >>"%s/calls"\n' "$stub" >"$stub/gh"
+  cat >"$stub/gh" <<'STUB'
+#!/usr/bin/env bash
+# The status lookup answers with an issue ID and the ID of the status that the
+# --jq program selects by name.
+args="$*"
+case $args in
+*setIssueStatus*) echo "status $4 $6" >>"${0%/*}/calls" ;;
+*planningStatuses*)
+  [[ $args =~ number=([0-9]+) ]] && printf 'I%s\n' "${BASH_REMATCH[1]}"
+  [[ $args =~ \.name\ ==\ \"([^\"]+)\" ]] && printf '%s\n' "${BASH_REMATCH[1]}"
+  ;;
+*) echo "$args" >>"${0%/*}/calls" ;;
+esac
+STUB
   chmod +x "$stub/gh"
   check "ticket.sh ready rejects a bad number in a list" bash -c '! PATH="$1:$PATH" scripts/ticket.sh ready 1 abc 2>/dev/null' _ "$stub"
   check "ticket.sh ready rejects --critical alone" bash -c '! PATH="$1:$PATH" scripts/ticket.sh ready --critical 2>/dev/null' _ "$stub"
   check "ticket.sh ready writes nothing when refusing" test ! -e "$stub/calls"
   check "ticket.sh ready takes a list" env PATH="$stub:$PATH" scripts/ticket.sh ready 1 2 --critical
-  check "ticket.sh ready labels each issue" diff "$stub/calls" <(printf 'issue edit %s --add-label status:ready --add-label priority:critical\n' 1 2)
+  check "ticket.sh ready sets each issue to Todo" diff "$stub/calls" <(printf 'issue edit %s --add-label priority:critical\nstatus issue=I%s status=Todo\n' 1 1 2 2)
+  rm "$stub/calls"
+  PATH="$stub:$PATH" scripts/ticket.sh claim 3 || true
+  check "ticket.sh claim sets In progress after assigning" diff "$stub/calls" <(printf 'issue edit 3 --add-assignee @me\nstatus issue=I3 status=In progress\n')
+  rm "$stub/calls"
+  PATH="$stub:$PATH" scripts/ticket.sh unready 4 || true
+  check "ticket.sh unready sets Backlog" diff "$stub/calls" <(echo 'status issue=I4 status=Backlog')
   rm -rf "$stub"
   check "ticket.sh rejects bad milestone" bash -c '! scripts/ticket.sh pr-milestone 1 "not a dest" 2>/dev/null'
 }
@@ -140,6 +159,7 @@ check_settings() {
     check "settings: ticket.sh $c allowed" jq -e --arg r "Bash(scripts/ticket.sh $c:*)" '.permissions.allow | index($r)' .claude/settings.json
   done
   check "settings: raw gh issue create denied" jq -e '.permissions.deny | index("Bash(gh issue create:*)")' .claude/settings.json
+  check "settings: MCP issue status denied" jq -e '.permissions.deny | index("mcp__github__update_issue_status")' .claude/settings.json
   check "settings: raw gh api not allowed" jq -e '(.permissions.allow | map(startswith("Bash(gh api")) | any) | not' .claude/settings.json
   for r in "git status --short --branch" "git branch --no-merged:*" "git branch --merged:*"; do
     check "settings: $r allowed" jq -e --arg r "Bash($r)" '.permissions.allow | index($r)' .claude/settings.json

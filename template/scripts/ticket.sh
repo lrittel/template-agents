@@ -19,10 +19,10 @@ Issues:
          [--blocked-by <nn>]... [--needs-owner]
                                   Create an issue and print its URL. <kind> is task, bug or
                                   planning. A task needs --tier, unless it is a gate
-                                  (--needs-owner, no tier). Never status:ready.
-  claim <nn>                      Assign yourself; the ticket becomes In progress.
-  ready <nn>... [--critical]      Add status:ready (and priority:critical). Needs the user's approval.
-  unready <nn>                    Remove status:ready, e.g. from a reopened bug.
+                                  (--needs-owner, no tier). Starts in Backlog.
+  claim <nn>                      Assign yourself and set the status to In progress.
+  ready <nn>... [--critical]      Set the status to Todo (and add priority:critical). Needs the user's approval.
+  unready <nn>                    Set the status back to Backlog, e.g. for a reopened bug.
   comment <nn> <body-file>        Comment the contents of <body-file>.
   body <nn> <body-file>           Replace the issue body with <body-file>. Needs the user's approval.
   check <nn> <item-text>          Tick the one "- [ ]" line containing <item-text>; fails on 0 or 2+ matches.
@@ -72,6 +72,25 @@ link_blocker() {
   gh api -X POST "repos/{owner}/{repo}/issues/$1/dependencies/blocked_by" -F "issue_id=$(database_id "$2")" >/dev/null
 }
 
+# Set the status of issue $1 to $2. Status IDs differ per repository, so they are
+# looked up by name. The $names inside the queries are GraphQL variables.
+# shellcheck disable=SC2016
+set_status() {
+  local ids
+  ids=$(gh api graphql -F owner='{owner}' -F repo='{repo}' -F number="$1" -f query='
+    query($owner: String!, $repo: String!, $number: Int!) {
+      repository(owner: $owner, name: $repo) {
+        issue(number: $number) { id }
+        planningStatuses(first: 20) { nodes { id name } }
+      }
+    }' --jq ".data.repository | .issue.id, (.planningStatuses.nodes[] | select(.name == \"$2\") | .id)")
+  [[ $ids == *$'\n'* ]] || die "no issue status '$2' in this repository"
+  gh api graphql -f issue="${ids%%$'\n'*}" -f status="${ids##*$'\n'}" -f query='
+    mutation($issue: ID!, $status: ID!) {
+      setIssueStatus(input: {issueId: $issue, statusId: $status}) { clientMutationId }
+    }' >/dev/null
+}
+
 nargs() {
   local want=$1
   shift
@@ -90,11 +109,13 @@ claim)
   nargs 1 "$@"
   number "$1"
   gh issue edit "$1" --add-assignee @me
+  # After assigning: GitHub moves an assigned issue to Todo on its own.
+  set_status "$1" "In progress"
   ;;
 ready)
-  labels=(--add-label status:ready)
+  critical=false
   if [[ $# -gt 0 && ${!#} == --critical ]]; then
-    labels+=(--add-label priority:critical)
+    critical=true
     set -- "${@:1:$#-1}"
   fi
   [[ $# -ge 1 ]] || die "usage: ready <nn>... [--critical]"
@@ -103,13 +124,14 @@ ready)
     number "$n"
   done
   for n in "$@"; do
-    gh issue edit "$n" "${labels[@]}"
+    [[ $critical == false ]] || gh issue edit "$n" --add-label priority:critical
+    set_status "$n" Todo
   done
   ;;
 unready)
   nargs 1 "$@"
   number "$1"
-  gh issue edit "$1" --remove-label status:ready
+  set_status "$1" Backlog
   ;;
 comment)
   nargs 2 "$@"
@@ -158,7 +180,7 @@ create)
   elif [[ $kind == task && -z $tier ]]; then
     die "a task needs --tier junior|senior"
   fi
-  # Never status:ready: approval stays with the user (see `ready`).
+  # Backlog, never Todo: approval stays with the user (see `ready`).
   args=(--title "$title" --body-file "$file" --label "kind:$kind")
   [[ -z $tier ]] || args+=(--label "tier:$tier")
   [[ $needs_owner == false ]] || args+=(--label needs:owner)
@@ -167,6 +189,7 @@ create)
   echo "$url"
   new=${url##*/}
   number "$new"
+  set_status "$new" Backlog
   for blocker in ${blockers[@]+"${blockers[@]}"}; do
     link_blocker "$new" "$blocker"
   done

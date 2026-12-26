@@ -30,7 +30,7 @@ When asked for the state of an execution session, report:
 
 ## Ticket graph
 
-When asked for the ticket graph, run `scripts/ticket-graph.sh`. It prints every open issue as JSON: kind, tier, the `status:ready`, `needs:owner` and `priority:critical` labels, milestone, assignees, parent, whether the body has a "Done when" checklist, the ADRs, destinations and paths the body names, the blockers (number, open, kind), and the local branches and open PRs named `<nn>-<slug>`. Report its facts. Do not order or group the tickets yourself, and do not collect them again by hand.
+When asked for the ticket graph, run `scripts/ticket-graph.sh`. It prints every open issue as JSON: kind, tier, the issue status and whether it makes the ticket `ready`, the `needs:owner` and `priority:critical` labels, milestone, assignees, parent, whether the body has a "Done when" checklist, the ADRs, destinations and paths the body names, the blockers (number, open, kind), and the local branches and open PRs named `<nn>-<slug>`. Report its facts. Do not order or group the tickets yourself, and do not collect them again by hand.
 
 - For every open `task`: one line with number, title, tier, `ready`/`needsOwner`/`critical` where true, `hasDoneWhen` when false, assignees, blockers as `#nn (open|closed, kind)`, branches and PRs, and the paths and ADRs.
 - `paths` only holds what the body names in code spans. Most tickets name their component in prose, so add the component the title names when `paths` is empty.

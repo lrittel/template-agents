@@ -122,7 +122,7 @@ Rules:
 
 A gate is a point where execution stops until you have checked the work yourself, for example how a feature feels once it works end to end. Agents check tickets one at a time. A gate is where you check what they add up to.
 
-- Each gate is a ticket under the milestone, titled `Gate: <name>`, with the `needs:owner` label and no tier. Its "Done when" lists what you check. It never gets `status:ready`.
+- Each gate is a ticket under the milestone, titled `Gate: <name>`, with the `needs:owner` label and no tier. Its "Done when" lists what you check. It is never set to Todo.
 - Tickets after the gate get a "blocked by" link to the gate ticket, so they are not Ready until it closes.
 - You close the gate ticket when the checks pass. Findings become new tickets. A finding that changes what is wanted, rather than how it is built, becomes a new intent instead.
 - Every destination has at least one gate: the last one, before it is reached. Add others where a wrong turn would be expensive to undo.
@@ -155,6 +155,6 @@ Create the milestone before the page, so the page can link to it.
 
 ## Planning tickets
 
-A planning ticket resolves open questions. Create it from the [Planning issue template]({{ root }}.github/ISSUE_TEMPLATE/planning.md). Its "Done when" lists the questions it must answer. An agent claims it by assigning itself, like any other ticket. It is Ready once it lists those questions and you have approved the scope, which adds `status:ready`. Each answer becomes an ADR, or a slice or ticket if it turns out to need work. The ticket is closed as completed once all its questions are answered.
+A planning ticket resolves open questions. Create it from the [Planning issue template]({{ root }}.github/ISSUE_TEMPLATE/planning.md). Its "Done when" lists the questions it must answer. An agent claims it by assigning itself, like any other ticket. It is Ready once it lists those questions and you have approved the scope, which sets it to Todo. Each answer becomes an ADR, or a slice or ticket if it turns out to need work. The ticket is closed as completed once all its questions are answered.
 
 Non-goals are scope decisions. They live on the destination page, not in a separate list.
