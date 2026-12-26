@@ -149,6 +149,21 @@ STUB
   PATH="$stub:$PATH" scripts/ticket.sh answered 5 "$stub/answer" || true
   PATH="$stub:$PATH" scripts/ticket.sh answered 6 || true
   check "ticket.sh answered comments the answer, then removes needs:owner" diff "$stub/calls" <(printf 'issue comment 5 --body-file %s\nissue edit 5 --remove-label needs:owner\nissue edit 6 --remove-label needs:owner\n' "$stub/answer")
+  # Creation works, but the status lookup and blocker 8 fail.
+  cat >"$stub/gh" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+"issue create"*) echo https://github.com/o/r/issues/12 ;;
+*graphql* | *issues/8*) exit 1 ;;
+*issues/7*) echo 700 ;;
+*) echo "$*" >>"${0%/*}/created" ;;
+esac
+STUB
+  echo 'Body' >"$stub/body"
+  check "ticket.sh create fails when a later step fails" bash -c '! PATH="$1:$PATH" scripts/ticket.sh create task T "$1/body" --tier junior --blocked-by 8 --blocked-by 7 >"$1/out" 2>"$1/err"' _ "$stub"
+  check "ticket.sh create still prints the URL" grep -qx 'https://github.com/o/r/issues/12' "$stub/out"
+  check "ticket.sh create names only the steps left" diff <(grep '^  ' "$stub/err") <(printf '  scripts/ticket.sh %s\n' 'unready 12' 'block 12 8')
+  check "ticket.sh create does the steps that work" grep -q 'issues/12/dependencies/blocked_by -F issue_id=700' "$stub/created"
   cat >"$stub/gh" <<'STUB'
 #!/usr/bin/env bash
 cat <<'JSON'

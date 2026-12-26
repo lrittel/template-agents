@@ -19,7 +19,9 @@ Issues:
          [--blocked-by <nn>]... [--needs-owner]
                                   Create an issue and print its URL. <kind> is task, bug or
                                   planning. A task needs --tier, unless it is a gate
-                                  (--needs-owner, no tier). Starts in Backlog.
+                                  (--needs-owner, no tier). Starts in Backlog. If a step after the
+                                  creation fails, it prints the commands that finish the job:
+                                  run those, and don't create the issue again.
   claim <nn>                      Assign yourself and set the status to In progress.
   ready <nn>... [--critical]      Set the status to Todo (and add priority:critical). Needs the user's approval.
   unready <nn>                    Set the status back to Backlog, e.g. for a reopened bug.
@@ -74,7 +76,9 @@ database_id() {
 
 # Make issue $1 blocked by issue $2: the link that ticket-graph.sh reads as blockedBy.
 link_blocker() {
-  gh api -X POST "repos/{owner}/{repo}/issues/$1/dependencies/blocked_by" -F "issue_id=$(database_id "$2")" >/dev/null
+  local id
+  id=$(database_id "$2") || return
+  gh api -X POST "repos/{owner}/{repo}/issues/$1/dependencies/blocked_by" -F "issue_id=$id" >/dev/null
 }
 
 # Set the status of issue $1 to $2. Status IDs differ per repository, so they are
@@ -194,10 +198,21 @@ create)
   echo "$url"
   new=${url##*/}
   number "$new"
-  set_status "$new" Backlog
+  # The issue exists from here on, so a failure must not look like "try again":
+  # do every step that works, then report the rest. In subshells, because
+  # set_status exits when it fails.
+  left=()
+  (set_status "$new" Backlog) || left+=("scripts/ticket.sh unready $new")
   for blocker in ${blockers[@]+"${blockers[@]}"}; do
-    link_blocker "$new" "$blocker"
+    (link_blocker "$new" "$blocker") || left+=("scripts/ticket.sh block $new $blocker")
   done
+  if [[ ${#left[@]} -gt 0 ]]; then
+    {
+      echo "ticket.sh: #$new was created, but not finished. Don't create it again. Run:"
+      printf '  %s\n' "${left[@]}"
+    } >&2
+    exit 1
+  fi
   ;;
 block)
   [[ $# -ge 2 ]] || die "usage: block <nn> <blocker-nn>..."
