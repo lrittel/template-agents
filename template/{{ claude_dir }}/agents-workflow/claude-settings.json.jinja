@@ -25,6 +25,7 @@
       "Bash(.claude/agents-workflow/template-issue.sh create:*)",
       "Bash(.claude/agents-workflow/template-issue.sh comment:*)",
       "Bash(gh pr list:*)",
+      "Bash(gh label list:*)",
       "Bash(gh issue list:*)",
       "Bash(gh issue view:*)",
       "Bash(git branch -vv)",
@@ -56,6 +57,7 @@
       "Bash(.claude/agents-workflow/ticket.sh pr-body:*)"
     ],
     "ask": [
+      "Bash(.claude/agents-workflow/setup-github-labels.sh)",
       "Bash(.claude/agents-workflow/ticket.sh ready:*)",
       "Bash(.claude/agents-workflow/ticket.sh body:*)",
       "Bash(.claude/agents-workflow/ticket.sh answered:*)",

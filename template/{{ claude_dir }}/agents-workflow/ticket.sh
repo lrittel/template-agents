@@ -112,6 +112,18 @@ set_status() {
     }' >/dev/null
 }
 
+# gh for a call that sets labels. A repository without the workflow's labels
+# fails here, so say how to create them.
+labelled_gh() {
+  local err status=0
+  { err=$(command gh "$@" 2>&1 >&3 3>&-) || status=$?; } 3>&1
+  [[ -z $err ]] || printf '%s\n' "$err" >&2
+  if [[ $status -ne 0 && $err =~ \'(kind|tier|needs|priority):[a-z]+\'\ not\ found ]]; then
+    echo "ticket.sh: the workflow's labels are missing. Ask the user whether to run .claude/agents-workflow/setup-github-labels.sh, then retry." >&2
+  fi
+  return "$status"
+}
+
 nargs() {
   local want=$1
   shift
@@ -145,7 +157,7 @@ ready)
     number "$n"
   done
   for n in "$@"; do
-    [[ $critical == false ]] || gh issue edit "$n" --add-label priority:critical
+    [[ $critical == false ]] || labelled_gh issue edit "$n" --add-label priority:critical
     set_status "$n" Todo
     echo "#$n is in Todo"
   done
@@ -214,7 +226,7 @@ create)
   [[ -z $tier ]] || args+=(--label "tier:$tier")
   [[ $needs_owner == false ]] || args+=(--label needs:owner)
   [[ -z $milestone ]] || args+=(--milestone "$milestone")
-  url=$(gh issue create "${args[@]}")
+  url=$(labelled_gh issue create "${args[@]}")
   echo "$url"
   new=${url##*/}
   number "$new"
@@ -308,8 +320,8 @@ tier)
   nargs 2 "$@"
   number "$1"
   case $2 in
-  junior) gh issue edit "$1" --remove-label tier:senior --add-label tier:junior ;;
-  senior) gh issue edit "$1" --remove-label tier:junior --add-label tier:senior ;;
+  junior) labelled_gh issue edit "$1" --remove-label tier:senior --add-label tier:junior ;;
+  senior) labelled_gh issue edit "$1" --remove-label tier:junior --add-label tier:senior ;;
   *) die "unknown tier: '$2' (junior or senior)" ;;
   esac
   ;;
@@ -317,9 +329,9 @@ kind)
   nargs 2 "$@"
   number "$1"
   case $2 in
-  task) gh issue edit "$1" --remove-label kind:bug,kind:planning --add-label kind:task ;;
-  bug) gh issue edit "$1" --remove-label kind:task,kind:planning --add-label kind:bug ;;
-  planning) gh issue edit "$1" --remove-label kind:task,kind:bug,tier:junior,tier:senior --add-label kind:planning ;;
+  task) labelled_gh issue edit "$1" --remove-label kind:bug,kind:planning --add-label kind:task ;;
+  bug) labelled_gh issue edit "$1" --remove-label kind:task,kind:planning --add-label kind:bug ;;
+  planning) labelled_gh issue edit "$1" --remove-label kind:task,kind:bug,tier:junior,tier:senior --add-label kind:planning ;;
   *) die "unknown kind: '$2' (task, bug or planning)" ;;
   esac
   ;;
@@ -332,14 +344,14 @@ escalate)
 promote)
   nargs 1 "$@"
   number "$1"
-  gh issue edit "$1" --remove-label tier:junior --add-label tier:senior
+  labelled_gh issue edit "$1" --remove-label tier:junior --add-label tier:senior
   ;;
 needs-owner)
   nargs 2 "$@"
   number "$1"
   body_file "$2"
+  labelled_gh issue edit "$1" --add-label needs:owner
   gh issue comment "$1" --body-file "$2"
-  gh issue edit "$1" --add-label needs:owner
   ;;
 answered)
   [[ $# -eq 1 || $# -eq 2 ]] || die "usage: answered <nn> [<body-file>]"

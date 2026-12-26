@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Creates (or updates) the GitHub labels the agent workflow relies on, in the
-# repository `gh` resolves from the current directory. Run it once by hand after
-# creating the GitHub repository; running it again only updates colours and
+# repository `gh` resolves from the current directory. Run it once after
+# creating the GitHub repository, by hand or when an agent offers to; running it again only updates colours and
 # descriptions. It writes to GitHub, so it is not run by copier.
 set -euo pipefail
 

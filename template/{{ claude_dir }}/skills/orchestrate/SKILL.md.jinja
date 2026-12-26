@@ -15,6 +15,8 @@ Stay the orchestrator. Do not write or edit code or tests. Delegate with the bri
 
 If the working tree is clean and the argument isn't `plan`, update the trunk first, so that new stacks don't start from an old one: `git switch {{ trunk_branch }}`, then `git pull --ff-only origin {{ trunk_branch }}`. If the pull fails, go on with the local trunk and say so in the wrap-up.
 
+Unless the argument is `plan`, check the workflow's labels with `gh label list --limit 200`. If one that `.claude/agents-workflow/setup-github-labels.sh` creates is missing, offer to run that script, and run it only once the user agrees.
+
 Run `scout` for the resume survey and the ticket graph. Report, in a few lines:
 
 - tickets with `needs:owner`, and what each waits for,

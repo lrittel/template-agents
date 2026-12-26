@@ -116,6 +116,23 @@ check_scripts() {
   check "ticket.sh block rejects a bad number" bash -c '! .claude/agents-workflow/ticket.sh block 1 abc 2>/dev/null'
   check "ticket.sh milestone-close rejects a bad ID" bash -c '! .claude/agents-workflow/ticket.sh milestone-close DEST4 2>/dev/null'
   rm -f "$body"
+  # A missing label points to the setup script; other failures don't.
+  local labels
+  labels=$(mktemp -d)
+  cat >"$labels/gh" <<'STUB'
+#!/usr/bin/env bash
+cat "${0%/*}/error" >&2
+exit 1
+STUB
+  chmod +x "$labels/gh"
+  echo 'Body' >"$labels/body"
+  echo "could not add label: 'kind:task' not found" >"$labels/error"
+  for args in "create task T $labels/body --tier junior" "tier 1 senior" "needs-owner 1 $labels/body"; do
+    check "ticket.sh names the label setup: ${args%% *}" bash -c 'out=$(PATH="$1:$PATH" .claude/agents-workflow/ticket.sh $2 2>&1) && exit 1; grep -q "not found" <<<"$out" && grep -q setup-github-labels.sh <<<"$out"' _ "$labels" "$args"
+  done
+  echo 'HTTP 502' >"$labels/error"
+  check "ticket.sh keeps other errors as they are" bash -c 'out=$(PATH="$1:$PATH" .claude/agents-workflow/ticket.sh tier 1 senior 2>&1) && exit 1; [[ $out == "HTTP 502" ]]' _ "$labels"
+  rm -rf "$labels"
   # A stub gh records the calls, so `ready` runs without network.
   local stub
   stub=$(mktemp -d)
@@ -334,6 +351,11 @@ check_settings() {
   for c in create block unblock check sub-issue milestone-create; do
     check "settings: ticket.sh $c allowed" jq -e --arg r "Bash(.claude/agents-workflow/ticket.sh $c:*)" '.permissions.allow | index($r)' .claude/settings.json
   done
+  check "settings: gh label list allowed" rule_matches allow "gh label list --limit 200"
+  check "settings: label setup asks the user" rule_matches ask .claude/agents-workflow/setup-github-labels.sh
+  check "settings: label setup not allowed outright" bash -c '! rule_matches allow .claude/agents-workflow/setup-github-labels.sh'
+  check "orchestrate offers the label setup" grep -q setup-github-labels.sh .claude/skills/orchestrate/SKILL.md
+  check "rules offer the label setup" grep -q setup-github-labels.sh .claude/rules/agent-workflow.md
   check "settings: raw gh issue create denied" jq -e '.permissions.deny | index("Bash(gh issue create:*)")' .claude/settings.json
   for c in issue_write sub_issue_write add_issue_comment update_issue_comment update_issue_status update_pull_request merge_pull_request; do
     check "settings: MCP $c denied" jq -e --arg r "mcp__github__$c" '.permissions.deny | index($r)' .claude/settings.json

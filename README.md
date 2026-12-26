@@ -33,6 +33,8 @@ Then, once the GitHub repository exists, create the workflow's labels:
 .claude/agents-workflow/setup-github-labels.sh
 ```
 
+If you skip this, `orchestrate` offers to run it when it finds labels missing.
+
 `--trust` is needed for the tasks in `copier.yml`: `git init` (a no-op in an
 existing repository) and `.claude/agents-workflow/install.sh`.
 
