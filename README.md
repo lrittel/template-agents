@@ -48,6 +48,7 @@ existing repository) and `scripts/agents-workflow/install.sh`.
 | `.github/`                          | Task, bug, and planning issue templates, and the PR template                            |
 | `scripts/ticket.sh`                 | Every tracker write the agents make, one subcommand per step, so permissions can target each |
 | `scripts/ticket-graph.sh`           | The open issues as a JSON graph, which `orchestrate` builds its stacks from             |
+| `scripts/ticket-show.sh`            | One issue in full, with its links, body, and comments: a read-only lookup              |
 | `scripts/milestones.sh`             | Every milestone with its state and issue counts: a read-only lookup for the scout       |
 | `scripts/pr-comments.sh`            | A PR's reviews, unresolved inline threads, and comments: a read-only lookup             |
 | `scripts/move-doc.sh`               | Moves an intent, destination, or ADR to its new state folder, and rewrites the links to it |

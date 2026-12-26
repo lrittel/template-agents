@@ -35,7 +35,7 @@ check_layout() {
     .github/ISSUE_TEMPLATE/{task,bug,planning}.md \
     .github/ISSUE_TEMPLATE/config.yml \
     .github/pull_request_template.md \
-    scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/pr-comments.sh \
+    scripts/ticket.sh scripts/ticket-graph.sh scripts/ticket-show.sh scripts/milestones.sh scripts/pr-comments.sh \
     scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore,template-changes.sh,template-issue.sh} \
     "$docs"/{workflow,planning,orchestrate,glossary}.md \
     "$docs"/{decisions,destinations,intents}/README.md \
@@ -46,7 +46,7 @@ check_layout() {
     .copier-answers.agents.yml; do
     check "exists: $f" test -f "$f"
   done
-  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/pr-comments.sh scripts/move-doc.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh scripts/agents-workflow/template-changes.sh scripts/agents-workflow/template-issue.sh; do
+  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/ticket-show.sh scripts/milestones.sh scripts/pr-comments.sh scripts/move-doc.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh scripts/agents-workflow/template-changes.sh scripts/agents-workflow/template-issue.sh; do
     check "executable: $f" test -x "$f"
   done
 }
@@ -101,7 +101,7 @@ check_scripts() {
   check "ticket.sh rejects bad number" bash -c '! scripts/ticket.sh claim abc 2>/dev/null'
   check "ticket.sh rejects bad tier" bash -c '! scripts/ticket.sh tier 1 middle 2>/dev/null'
   check "ticket.sh body rejects missing file" bash -c '! scripts/ticket.sh body 1 /nonexistent 2>/dev/null'
-  for c in answered reviewed create block unblock body check tier sub-issue milestone-create milestone-close; do
+  for c in answered reviewed create block unblock body check tier kind sub-issue milestone-create milestone-close; do
     check "ticket.sh usage lists $c" bash -c "scripts/ticket.sh help | grep -qE '^  $c '"
   done
   # create validates before it calls gh, so these refusals need no network.
@@ -146,6 +146,15 @@ STUB
   PATH="$stub:$PATH" scripts/ticket.sh unready 4 || true
   check "ticket.sh unready sets Backlog" diff "$stub/calls" <(echo 'status issue=I4 status=Backlog')
   rm "$stub/calls"
+  PATH="$stub:$PATH" scripts/ticket.sh kind 7 task || true
+  PATH="$stub:$PATH" scripts/ticket.sh kind 8 planning || true
+  check "ticket.sh kind replaces the kind, and planning drops the tier" diff "$stub/calls" <(printf 'issue edit %s\n' '7 --remove-label kind:bug,kind:planning --add-label kind:task' '8 --remove-label kind:task,kind:bug,tier:junior,tier:senior --add-label kind:planning')
+  check "ticket.sh kind rejects an unknown kind" bash -c '! PATH="$1:$PATH" scripts/ticket.sh kind 7 epic 2>/dev/null' _ "$stub"
+  check "ticket.sh block confirms each link" diff <(PATH="$stub:$PATH" scripts/ticket.sh block 1 2 3) <(printf '#1 is now blocked by #%s\n' 2 3)
+  check "ticket.sh unblock confirms" diff <(PATH="$stub:$PATH" scripts/ticket.sh unblock 1 2) <(echo '#1 is no longer blocked by #2')
+  check "ticket.sh sub-issue confirms" diff <(PATH="$stub:$PATH" scripts/ticket.sh sub-issue 1 2) <(echo '#2 is now a sub-issue of #1')
+  check "ticket.sh unready confirms" diff <(PATH="$stub:$PATH" scripts/ticket.sh unready 4) <(echo '#4 is in Backlog')
+  rm "$stub/calls"
   echo 'Use CSV.' >"$stub/answer"
   PATH="$stub:$PATH" scripts/ticket.sh answered 5 "$stub/answer" || true
   PATH="$stub:$PATH" scripts/ticket.sh answered 6 || true
@@ -163,7 +172,7 @@ esac
 STUB
   echo 'Body' >"$stub/body"
   check "ticket.sh create fails when a later step fails" bash -c '! PATH="$1:$PATH" scripts/ticket.sh create task T "$1/body" --tier junior --blocked-by 8 --blocked-by 7 --parent 9 >"$1/out" 2>"$1/err"' _ "$stub"
-  check "ticket.sh create still prints the URL" grep -qx 'https://github.com/o/r/issues/12' "$stub/out"
+  check "ticket.sh create prints only the URL" diff "$stub/out" <(echo https://github.com/o/r/issues/12)
   check "ticket.sh create names only the steps left" diff <(grep '^  ' "$stub/err") <(printf '  scripts/ticket.sh %s\n' 'unready 12' 'block 12 8')
   check "ticket.sh create does the steps that work" grep -q 'issues/12/dependencies/blocked_by -F issue_id=700' "$stub/created"
   check "ticket.sh create attaches the parent" grep -q 'issues/9/sub_issues -F sub_issue_id=1200' "$stub/created"
@@ -209,6 +218,24 @@ STUB
     '## Unresolved threads' '- src/a.py:7' '  - own (OWNER): Rename this.' '' \
     '## Comments' '- ghost (NONE): Hi.')
   check "pr-comments.sh rejects a bad number" bash -c '! PATH="$1:$PATH" scripts/pr-comments.sh x 2>/dev/null' _ "$stub"
+  cat >"$stub/gh" <<'STUB'
+#!/usr/bin/env bash
+cat <<'JSON'
+{"data": {"repository": {"issue": {
+  "number": 9, "title": "Export", "url": "https://github.com/o/r/issues/9", "state": "CLOSED", "stateReason": "NOT_PLANNED",
+  "body": "Why.\n\n- [ ] x", "status": null, "author": {"login": "own"}, "authorAssociation": "OWNER",
+  "labels": {"nodes": [{"name": "kind:task"}, {"name": "tier:junior"}]}, "milestone": null, "assignees": {"nodes": []},
+  "parent": {"number": 4, "title": "Slice", "state": "OPEN"}, "subIssues": {"nodes": []},
+  "blockedBy": {"nodes": [{"number": 5, "title": "Parser", "state": "CLOSED"}]},
+  "comments": {"totalCount": 1, "nodes": [{"body": "Hi.", "createdAt": "2026-01-02T03:04:05Z", "author": null, "authorAssociation": "NONE"}]}}}}}
+JSON
+STUB
+  check "ticket-show.sh prints fields, links, body, and comments" diff <(PATH="$stub:$PATH" scripts/ticket-show.sh 9) <(printf '%s\n' \
+    '# #9 Export' '' '- URL: https://github.com/o/r/issues/9' '- State: closed, not planned' '- Status: none' \
+    '- Author: own (OWNER)' '- Labels: kind:task, tier:junior' '- Milestone: none' '- Assignees: none' \
+    '- Parent: #4 Slice (open)' '- Sub-issues: none' '- Blocked by: #5 Parser (closed)' \
+    '' '# Body' '' 'Why.' '' '- [ ] x' '' '# Comments (1 of 1)' '' '## ghost (NONE), 2026-01-02T03:04:05Z' '' 'Hi.')
+  check "ticket-show.sh rejects a bad number" bash -c '! PATH="$1:$PATH" scripts/ticket-show.sh x 2>/dev/null' _ "$stub"
   rm -rf "$stub"
 }
 
@@ -298,6 +325,8 @@ check_settings() {
   check "settings.json is valid JSON" jq -e . .claude/settings.json
   check "settings: ticket.sh claim allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh claim:*)")' .claude/settings.json
   check "settings: ticket.sh tier allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh tier:*)")' .claude/settings.json
+  check "settings: ticket.sh kind allowed" rule_matches allow "scripts/ticket.sh kind 7 task"
+  check "settings: ticket-show.sh allowed" rule_matches allow "scripts/ticket-show.sh 7"
   check "settings: ticket.sh body asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh body:*)")' .claude/settings.json
   check "settings: ticket.sh answered asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh answered:*)")' .claude/settings.json
   check "settings: pr-comments.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/pr-comments.sh:*)")' .claude/settings.json

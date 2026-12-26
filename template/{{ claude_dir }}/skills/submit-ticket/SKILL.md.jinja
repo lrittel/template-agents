@@ -12,7 +12,7 @@ The source of truth is the "Execution sessions" section of `{{ docs_dir }}/workf
 1. **Confirm the go-ahead.** If the branch was already submitted and the commits were amended or restacked, the push needs `--force`. Treat that as a force-push: get explicit confirmation first.
 2. **Write the PR description** first, for each branch, from `.github/pull_request_template.md`, to a file under `$TMPDIR`:
    - Summary: what the PR does and why.
-   - Verification: the reviewer's verdict, its agent, and the reviewed commit. Submit only a ticket whose review passed. For a ticket finished in an earlier session, read these and the decisions taken from its last "Review passed at" comment (`gh issue view <nn> --comments`).
+   - Verification: the reviewer's verdict, its agent, and the reviewed commit. Submit only a ticket whose review passed. For a ticket finished in an earlier session, read these and the decisions taken from its last "Review passed at" comment (`scripts/ticket-show.sh <nn>`).
    - Decisions taken: the cheap choices from the implementers' reports, or remove the section. Mark a choice settled by a senior implementer on an escalated ticket as such, with its commit, so the owner's review sees it.
    - Decisions: link each ADR the PR depends on, or remove the section.
    - Stacked on: name the base branch for stacked PRs, or remove the section if the PR targets `{{ trunk_branch }}`.

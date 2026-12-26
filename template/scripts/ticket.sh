@@ -34,6 +34,8 @@ Issues:
   unblock <nn> <blocker-nn>...    Remove blocked-by links.
   sub-issue <parent-nn> <child-nn>  Attach a ticket to its slice.
   tier <nn> junior|senior         Set the tier label, replacing any other tier label.
+  kind <nn> task|bug|planning     Set the kind label, replacing any other kind label, e.g. on an issue
+                                  that predates the workflow. planning also removes the tier.
   escalate <nn> <agent> <reason>  Record an escalation to tier:senior as a comment.
   promote <nn>                    Relabel tier:junior to tier:senior.
   needs-owner <nn> <body-file>    Comment <body-file> and add needs:owner.
@@ -145,12 +147,14 @@ ready)
   for n in "$@"; do
     [[ $critical == false ]] || gh issue edit "$n" --add-label priority:critical
     set_status "$n" Todo
+    echo "#$n is in Todo"
   done
   ;;
 unready)
   nargs 1 "$@"
   number "$1"
   set_status "$1" Backlog
+  echo "#$1 is in Backlog"
   ;;
 comment)
   nargs 2 "$@"
@@ -239,6 +243,7 @@ block)
   for blocker in "$@"; do
     number "$blocker"
     link_blocker "$n" "$blocker"
+    echo "#$n is now blocked by #$blocker"
   done
   ;;
 unblock)
@@ -249,6 +254,7 @@ unblock)
   for blocker in "$@"; do
     number "$blocker"
     gh api -X DELETE "repos/{owner}/{repo}/issues/$n/dependencies/blocked_by/$(database_id "$blocker")" >/dev/null
+    echo "#$n is no longer blocked by #$blocker"
   done
   ;;
 body)
@@ -281,6 +287,7 @@ sub-issue)
   number "$1"
   number "$2"
   attach_sub_issue "$1" "$2"
+  echo "#$2 is now a sub-issue of #$1"
   ;;
 milestone-create)
   nargs 2 "$@"
@@ -295,6 +302,7 @@ milestone-close)
   found=$(gh api --paginate "repos/{owner}/{repo}/milestones?state=open" --jq ".[] | select(.title | startswith(\"$1:\")) | .number")
   [[ -n $found && $found != *$'\n'* ]] || die "expected exactly one open milestone starting with '$1:'"
   gh api -X PATCH "repos/{owner}/{repo}/milestones/$found" -f state=closed >/dev/null
+  echo "closed the milestone of $1"
   ;;
 tier)
   nargs 2 "$@"
@@ -303,6 +311,16 @@ tier)
   junior) gh issue edit "$1" --remove-label tier:senior --add-label tier:junior ;;
   senior) gh issue edit "$1" --remove-label tier:junior --add-label tier:senior ;;
   *) die "unknown tier: '$2' (junior or senior)" ;;
+  esac
+  ;;
+kind)
+  nargs 2 "$@"
+  number "$1"
+  case $2 in
+  task) gh issue edit "$1" --remove-label kind:bug,kind:planning --add-label kind:task ;;
+  bug) gh issue edit "$1" --remove-label kind:task,kind:planning --add-label kind:bug ;;
+  planning) gh issue edit "$1" --remove-label kind:task,kind:bug,tier:junior,tier:senior --add-label kind:planning ;;
+  *) die "unknown kind: '$2' (task, bug or planning)" ;;
   esac
   ;;
 escalate)
