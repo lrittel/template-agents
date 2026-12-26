@@ -2,7 +2,7 @@
 # Files issues on the template this project's agent workflow was generated from,
 # for the report-template-issue skill.
 #
-# Usage: scripts/agents-workflow/template-issue.sh <command> <args>
+# Usage: .claude/agents-workflow/template-issue.sh <command> <args>
 #
 #   list                                       Print the template's open and closed issues.
 #   create bug|enhancement <title> <body-file> File an issue and print its URL.

@@ -3,7 +3,7 @@
 # was last generated from and a newer one, for the update-template skill.
 # Read-only: it clones the template into a temporary directory and prints.
 #
-# Usage: scripts/agents-workflow/template-changes.sh [--source <url-or-path>] [<from> [<to>]]
+# Usage: .claude/agents-workflow/template-changes.sh [--source <url-or-path>] [<from> [<to>]]
 #
 #   --source  The template's location. Default: `_src_path` from
 #             .copier-answers.agents.yml (`gh:owner/name` is expanded).
@@ -135,7 +135,7 @@ section "Questions (copier.yml)" copier.yml
 section "Files the update skips (merge by hand)" \
   'template/*glossary.md.jinja' 'template/*/README.md.jinja' 'template/*CLAUDE.md*'
 section "Settings fragment (install.sh adds rules but never removes them)" \
-  'template/scripts/agents-workflow/claude-settings.json.jinja'
+  'template/*claude-settings.json.jinja'
 
 echo "## Commit messages"
 echo

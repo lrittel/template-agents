@@ -30,11 +30,11 @@ copier copy --trust gh:lrittel/template-agents my-project
 Then, once the GitHub repository exists, create the workflow's labels:
 
 ```bash
-scripts/agents-workflow/setup-github-labels.sh
+.claude/agents-workflow/setup-github-labels.sh
 ```
 
 `--trust` is needed for the tasks in `copier.yml`: `git init` (a no-op in an
-existing repository) and `scripts/agents-workflow/install.sh`.
+existing repository) and `.claude/agents-workflow/install.sh`.
 
 ## What it generates
 
@@ -46,13 +46,13 @@ existing repository) and `scripts/agents-workflow/install.sh`.
 | `CLAUDE.md`                         | Optional (`generate_claude_md`): a starter for the project's layout, commands, and conventions |
 | `<docs_dir>/`                       | `workflow.md`, `planning.md`, `orchestrate.md`, `glossary.md`, and `intents/`, `decisions/`, `destinations/` with one folder per state |
 | `.github/`                          | Task, bug, and planning issue templates, and the PR template                            |
-| `scripts/ticket.sh`                 | Every tracker write the agents make, one subcommand per step, so permissions can target each |
-| `scripts/ticket-graph.sh`           | The open issues as a JSON graph, which `orchestrate` builds its stacks from             |
-| `scripts/ticket-show.sh`            | One issue in full, with its links, body, and comments: a read-only lookup              |
-| `scripts/milestones.sh`             | Every milestone with its state and issue counts: a read-only lookup for the scout       |
-| `scripts/pr-comments.sh`            | A PR's reviews, unresolved inline threads, and comments: a read-only lookup             |
-| `scripts/move-doc.sh`               | Moves an intent, destination, or ADR to its new state folder, and rewrites the links to it |
-| `scripts/agents-workflow/`          | The settings fragment, the installer that merges it, the label setup script, and `template-changes.sh`, which reports what a template update brings, and `template-issue.sh`, which files issues on this repository |
+| `.claude/agents-workflow/ticket.sh`                 | Every tracker write the agents make, one subcommand per step, so permissions can target each |
+| `.claude/agents-workflow/ticket-graph.sh`           | The open issues as a JSON graph, which `orchestrate` builds its stacks from             |
+| `.claude/agents-workflow/ticket-show.sh`            | One issue in full, with its links, body, and comments: a read-only lookup              |
+| `.claude/agents-workflow/milestones.sh`             | Every milestone with its state and issue counts: a read-only lookup for the scout       |
+| `.claude/agents-workflow/pr-comments.sh`            | A PR's reviews, unresolved inline threads, and comments: a read-only lookup             |
+| `.claude/agents-workflow/move-doc.sh`               | Moves an intent, destination, or ADR to its new state folder, and rewrites the links to it |
+| `.claude/agents-workflow/`          | The settings fragment, the installer that merges it, the label setup script, and `template-changes.sh`, which reports what a template update brings, and `template-issue.sh`, which files issues on this repository |
 | `.config/wt.toml`                   | Optional: a worktrunk `pre-merge` hook that runs the check command                      |
 
 ## Composing with another template
@@ -78,11 +78,11 @@ Apply the project template **first**.
   repository comes from `_src_path`, so a project generated from a fork reports
   to the fork (which needs issues enabled). The script refuses text that names
   the project, its repository, or a home directory. To approve each issue
-  yourself, add `Bash(scripts/agents-workflow/template-issue.sh create:*)` and
+  yourself, add `Bash(.claude/agents-workflow/template-issue.sh create:*)` and
   the same rule for `comment` to `permissions.ask` in `.claude/settings.json`.
 - **Instructions:** go to `.claude/rules/agent-workflow.md` instead of `CLAUDE.md`.
 - **`.claude/settings.json` and `.gitignore`:** shared, so
-  `scripts/agents-workflow/install.sh` merges into them instead of overwriting.
+  `.claude/agents-workflow/install.sh` merges into them instead of overwriting.
   Permission rules and hooks are unioned, and `.gitignore` gets a marked block.
   The script is idempotent. Run it again after the project template has
   rewritten either file.

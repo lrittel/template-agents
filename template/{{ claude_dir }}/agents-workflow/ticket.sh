@@ -2,7 +2,7 @@
 # Tracker writes for the agent workflow (see the workflow doc in the planning docs).
 #
 # Each subcommand does one step of the process with a fixed gh call, so Claude Code
-# permission rules can allow or ask per step, e.g. `Bash(scripts/ticket.sh claim:*)`.
+# permission rules can allow or ask per step, e.g. `Bash(.claude/agents-workflow/ticket.sh claim:*)`.
 # Raw `gh issue create/edit/close/comment` and `gh pr edit` are denied in .claude/settings.json,
 # and raw `gh api` is not allowed, so this script is the only way agents write to the tracker.
 # Run it from the repository root. Run with no arguments for usage.
@@ -12,7 +12,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: scripts/ticket.sh <command> <args>
+Usage: .claude/agents-workflow/ticket.sh <command> <args>
 
 Issues:
   create <kind> <title> <body-file> [--tier junior|senior] [--milestone "<name>"]
@@ -222,11 +222,11 @@ create)
   # do every step that works, then report the rest. In subshells, because
   # set_status exits when it fails.
   left=()
-  (set_status "$new" Backlog) || left+=("scripts/ticket.sh unready $new")
+  (set_status "$new" Backlog) || left+=(".claude/agents-workflow/ticket.sh unready $new")
   for blocker in ${blockers[@]+"${blockers[@]}"}; do
-    (link_blocker "$new" "$blocker") || left+=("scripts/ticket.sh block $new $blocker")
+    (link_blocker "$new" "$blocker") || left+=(".claude/agents-workflow/ticket.sh block $new $blocker")
   done
-  [[ -z $parent ]] || (attach_sub_issue "$parent" "$new") || left+=("scripts/ticket.sh sub-issue $parent $new")
+  [[ -z $parent ]] || (attach_sub_issue "$parent" "$new") || left+=(".claude/agents-workflow/ticket.sh sub-issue $parent $new")
   if [[ ${#left[@]} -gt 0 ]]; then
     {
       echo "ticket.sh: #$new was created, but not finished. Don't create it again. Run:"

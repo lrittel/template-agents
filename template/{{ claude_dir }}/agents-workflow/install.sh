@@ -4,14 +4,14 @@
 # template-agents. Run it again by hand after the project template (e.g.
 # template-python) has rewritten .claude/settings.json or .gitignore.
 #
-# - .claude/settings.json: deep-merged with scripts/agents-workflow/claude-settings.json
+# - .claude/settings.json: deep-merged with .claude/agents-workflow/claude-settings.json
 #   (see merge-settings.jq). Rules the workflow no longer ships are not removed.
-# - .gitignore: a marked block with scripts/agents-workflow/gitignore, replaced in place.
+# - .gitignore: a marked block with .claude/agents-workflow/gitignore, replaced in place.
 #
 # Idempotent: a second run changes nothing.
 set -euo pipefail
 
-here=scripts/agents-workflow
+here=.claude/agents-workflow
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 command -v jq >/dev/null 2>&1 || {
@@ -31,11 +31,11 @@ printf '%s\n' "$merged" >"$settings.tmp"
 mv "$settings.tmp" "$settings"
 
 # --- .gitignore ----------------------------------------------------------------
-begin='# >>> agents-workflow (managed by scripts/agents-workflow/install.sh) >>>'
+begin='# >>> agents-workflow (managed by .claude/agents-workflow/install.sh) >>>'
 end='# <<< agents-workflow <<<'
 touch .gitignore
 {
-  awk -v b="$begin" -v e="$end" '$0 == b {skip = 1} !skip {print} $0 == e {skip = 0}' .gitignore |
+  awk -v e="$end" 'index($0, "# >>> agents-workflow ") == 1 {skip = 1} !skip {print} $0 == e {skip = 0}' .gitignore |
     sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
   printf '\n%s\n' "$begin"
   cat "$here/gitignore"

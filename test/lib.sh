@@ -35,18 +35,18 @@ check_layout() {
     .github/ISSUE_TEMPLATE/{task,bug,planning}.md \
     .github/ISSUE_TEMPLATE/config.yml \
     .github/pull_request_template.md \
-    scripts/ticket.sh scripts/ticket-graph.sh scripts/ticket-show.sh scripts/milestones.sh scripts/pr-comments.sh \
-    scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore,template-changes.sh,template-issue.sh} \
+    .claude/agents-workflow/ticket.sh .claude/agents-workflow/ticket-graph.sh .claude/agents-workflow/ticket-show.sh .claude/agents-workflow/milestones.sh .claude/agents-workflow/pr-comments.sh \
+    .claude/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore,template-changes.sh,template-issue.sh} \
     "$docs"/{workflow,planning,orchestrate,glossary}.md \
     "$docs"/{decisions,destinations,intents}/README.md \
     "$docs"/decisions/{proposed,accepted,superseded,rejected}/README.md \
     "$docs"/destinations/{open,reached,cancelled}/README.md \
     "$docs"/intents/{draft,accepted,rejected,superseded}/README.md \
-    scripts/move-doc.sh \
+    .claude/agents-workflow/move-doc.sh \
     .copier-answers.agents.yml; do
     check "exists: $f" test -f "$f"
   done
-  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/ticket-show.sh scripts/milestones.sh scripts/pr-comments.sh scripts/move-doc.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh scripts/agents-workflow/template-changes.sh scripts/agents-workflow/template-issue.sh; do
+  for f in .claude/agents-workflow/ticket.sh .claude/agents-workflow/ticket-graph.sh .claude/agents-workflow/ticket-show.sh .claude/agents-workflow/milestones.sh .claude/agents-workflow/pr-comments.sh .claude/agents-workflow/move-doc.sh .claude/agents-workflow/install.sh .claude/agents-workflow/setup-github-labels.sh .claude/agents-workflow/template-changes.sh .claude/agents-workflow/template-issue.sh; do
     check "executable: $f" test -x "$f"
   done
 }
@@ -57,7 +57,7 @@ check_layout() {
 # Bash's `${#array[@]}` is not a Jinja comment.
 check_rendered() {
   if grep -rnE '\{\{|\{%|(^|[^$])\{#' .claude/agents .claude/skills .claude/rules \
-    .github/ISSUE_TEMPLATE .github/pull_request_template.md scripts "$1"; then
+    .github/ISSUE_TEMPLATE .github/pull_request_template.md .claude/agents-workflow "$1"; then
     fail "no unrendered Jinja"
   else
     pass "no unrendered Jinja"
@@ -91,30 +91,30 @@ check_shared_rules() {
 
 check_scripts() {
   local f
-  for f in scripts/*.sh scripts/agents-workflow/*.sh; do
+  for f in .claude/agents-workflow/*.sh; do
     check "bash -n: $f" bash -n "$f"
     if command -v shellcheck >/dev/null 2>&1; then
       check "shellcheck: $f" shellcheck "$f"
     fi
   done
-  check "ticket.sh usage" bash -c 'scripts/ticket.sh help | grep -q "Usage: scripts/ticket.sh"'
-  check "ticket.sh rejects bad number" bash -c '! scripts/ticket.sh claim abc 2>/dev/null'
-  check "ticket.sh rejects bad tier" bash -c '! scripts/ticket.sh tier 1 middle 2>/dev/null'
-  check "ticket.sh body rejects missing file" bash -c '! scripts/ticket.sh body 1 /nonexistent 2>/dev/null'
+  check "ticket.sh usage" bash -c '.claude/agents-workflow/ticket.sh help | grep -q "Usage: .claude/agents-workflow/ticket.sh"'
+  check "ticket.sh rejects bad number" bash -c '! .claude/agents-workflow/ticket.sh claim abc 2>/dev/null'
+  check "ticket.sh rejects bad tier" bash -c '! .claude/agents-workflow/ticket.sh tier 1 middle 2>/dev/null'
+  check "ticket.sh body rejects missing file" bash -c '! .claude/agents-workflow/ticket.sh body 1 /nonexistent 2>/dev/null'
   for c in answered reviewed create block unblock body check tier kind sub-issue milestone-create milestone-close; do
-    check "ticket.sh usage lists $c" bash -c "scripts/ticket.sh help | grep -qE '^  $c '"
+    check "ticket.sh usage lists $c" bash -c ".claude/agents-workflow/ticket.sh help | grep -qE '^  $c '"
   done
   # create validates before it calls gh, so these refusals need no network.
   body=$(mktemp)
   echo "- [ ] x" >"$body"
-  check "ticket.sh create refuses a task without a tier" bash -c "! scripts/ticket.sh create task T $body 2>/dev/null"
-  check "ticket.sh create refuses a tier on a planning ticket" bash -c "! scripts/ticket.sh create planning T $body --tier junior 2>/dev/null"
-  check "ticket.sh create refuses a tier on a gate" bash -c "! scripts/ticket.sh create task 'Gate: x' $body --needs-owner --tier junior 2>/dev/null"
-  check "ticket.sh create refuses a bad kind" bash -c "! scripts/ticket.sh create epic T $body --tier junior 2>/dev/null"
-  check "ticket.sh create refuses a bad milestone" bash -c "scripts/ticket.sh create task T $body --tier junior --milestone 'not a dest' 2>&1 | grep -q 'takes a destination milestone'"
-  check "ticket.sh create refuses a bad blocker" bash -c "! scripts/ticket.sh create task T $body --tier junior --blocked-by x 2>/dev/null"
-  check "ticket.sh block rejects a bad number" bash -c '! scripts/ticket.sh block 1 abc 2>/dev/null'
-  check "ticket.sh milestone-close rejects a bad ID" bash -c '! scripts/ticket.sh milestone-close DEST4 2>/dev/null'
+  check "ticket.sh create refuses a task without a tier" bash -c "! .claude/agents-workflow/ticket.sh create task T $body 2>/dev/null"
+  check "ticket.sh create refuses a tier on a planning ticket" bash -c "! .claude/agents-workflow/ticket.sh create planning T $body --tier junior 2>/dev/null"
+  check "ticket.sh create refuses a tier on a gate" bash -c "! .claude/agents-workflow/ticket.sh create task 'Gate: x' $body --needs-owner --tier junior 2>/dev/null"
+  check "ticket.sh create refuses a bad kind" bash -c "! .claude/agents-workflow/ticket.sh create epic T $body --tier junior 2>/dev/null"
+  check "ticket.sh create refuses a bad milestone" bash -c ".claude/agents-workflow/ticket.sh create task T $body --tier junior --milestone 'not a dest' 2>&1 | grep -q 'takes a destination milestone'"
+  check "ticket.sh create refuses a bad blocker" bash -c "! .claude/agents-workflow/ticket.sh create task T $body --tier junior --blocked-by x 2>/dev/null"
+  check "ticket.sh block rejects a bad number" bash -c '! .claude/agents-workflow/ticket.sh block 1 abc 2>/dev/null'
+  check "ticket.sh milestone-close rejects a bad ID" bash -c '! .claude/agents-workflow/ticket.sh milestone-close DEST4 2>/dev/null'
   rm -f "$body"
   # A stub gh records the calls, so `ready` runs without network.
   local stub
@@ -134,30 +134,30 @@ case $args in
 esac
 STUB
   chmod +x "$stub/gh"
-  check "ticket.sh ready rejects a bad number in a list" bash -c '! PATH="$1:$PATH" scripts/ticket.sh ready 1 abc 2>/dev/null' _ "$stub"
-  check "ticket.sh ready rejects --critical alone" bash -c '! PATH="$1:$PATH" scripts/ticket.sh ready --critical 2>/dev/null' _ "$stub"
+  check "ticket.sh ready rejects a bad number in a list" bash -c '! PATH="$1:$PATH" .claude/agents-workflow/ticket.sh ready 1 abc 2>/dev/null' _ "$stub"
+  check "ticket.sh ready rejects --critical alone" bash -c '! PATH="$1:$PATH" .claude/agents-workflow/ticket.sh ready --critical 2>/dev/null' _ "$stub"
   check "ticket.sh ready writes nothing when refusing" test ! -e "$stub/calls"
-  check "ticket.sh ready takes a list" env PATH="$stub:$PATH" scripts/ticket.sh ready 1 2 --critical
+  check "ticket.sh ready takes a list" env PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh ready 1 2 --critical
   check "ticket.sh ready sets each issue to Todo" diff "$stub/calls" <(printf 'issue edit %s --add-label priority:critical\nstatus issue=I%s status=Todo\n' 1 1 2 2)
   rm "$stub/calls"
-  PATH="$stub:$PATH" scripts/ticket.sh claim 3 || true
+  PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh claim 3 || true
   check "ticket.sh claim sets In progress after assigning" diff "$stub/calls" <(printf 'issue edit 3 --add-assignee @me\nstatus issue=I3 status=In progress\n')
   rm "$stub/calls"
-  PATH="$stub:$PATH" scripts/ticket.sh unready 4 || true
+  PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh unready 4 || true
   check "ticket.sh unready sets Backlog" diff "$stub/calls" <(echo 'status issue=I4 status=Backlog')
   rm "$stub/calls"
-  PATH="$stub:$PATH" scripts/ticket.sh kind 7 task || true
-  PATH="$stub:$PATH" scripts/ticket.sh kind 8 planning || true
+  PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh kind 7 task || true
+  PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh kind 8 planning || true
   check "ticket.sh kind replaces the kind, and planning drops the tier" diff "$stub/calls" <(printf 'issue edit %s\n' '7 --remove-label kind:bug,kind:planning --add-label kind:task' '8 --remove-label kind:task,kind:bug,tier:junior,tier:senior --add-label kind:planning')
-  check "ticket.sh kind rejects an unknown kind" bash -c '! PATH="$1:$PATH" scripts/ticket.sh kind 7 epic 2>/dev/null' _ "$stub"
-  check "ticket.sh block confirms each link" diff <(PATH="$stub:$PATH" scripts/ticket.sh block 1 2 3) <(printf '#1 is now blocked by #%s\n' 2 3)
-  check "ticket.sh unblock confirms" diff <(PATH="$stub:$PATH" scripts/ticket.sh unblock 1 2) <(echo '#1 is no longer blocked by #2')
-  check "ticket.sh sub-issue confirms" diff <(PATH="$stub:$PATH" scripts/ticket.sh sub-issue 1 2) <(echo '#2 is now a sub-issue of #1')
-  check "ticket.sh unready confirms" diff <(PATH="$stub:$PATH" scripts/ticket.sh unready 4) <(echo '#4 is in Backlog')
+  check "ticket.sh kind rejects an unknown kind" bash -c '! PATH="$1:$PATH" .claude/agents-workflow/ticket.sh kind 7 epic 2>/dev/null' _ "$stub"
+  check "ticket.sh block confirms each link" diff <(PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh block 1 2 3) <(printf '#1 is now blocked by #%s\n' 2 3)
+  check "ticket.sh unblock confirms" diff <(PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh unblock 1 2) <(echo '#1 is no longer blocked by #2')
+  check "ticket.sh sub-issue confirms" diff <(PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh sub-issue 1 2) <(echo '#2 is now a sub-issue of #1')
+  check "ticket.sh unready confirms" diff <(PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh unready 4) <(echo '#4 is in Backlog')
   rm "$stub/calls"
   echo 'Use CSV.' >"$stub/answer"
-  PATH="$stub:$PATH" scripts/ticket.sh answered 5 "$stub/answer" || true
-  PATH="$stub:$PATH" scripts/ticket.sh answered 6 || true
+  PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh answered 5 "$stub/answer" || true
+  PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh answered 6 || true
   check "ticket.sh answered comments the answer, then removes needs:owner" diff "$stub/calls" <(printf 'issue comment 5 --body-file %s\nissue edit 5 --remove-label needs:owner\nissue edit 6 --remove-label needs:owner\n' "$stub/answer")
   # Creation works, but the status lookup and blocker 8 fail.
   cat >"$stub/gh" <<'STUB'
@@ -171,12 +171,12 @@ case "$*" in
 esac
 STUB
   echo 'Body' >"$stub/body"
-  check "ticket.sh create fails when a later step fails" bash -c '! PATH="$1:$PATH" scripts/ticket.sh create task T "$1/body" --tier junior --blocked-by 8 --blocked-by 7 --parent 9 >"$1/out" 2>"$1/err"' _ "$stub"
+  check "ticket.sh create fails when a later step fails" bash -c '! PATH="$1:$PATH" .claude/agents-workflow/ticket.sh create task T "$1/body" --tier junior --blocked-by 8 --blocked-by 7 --parent 9 >"$1/out" 2>"$1/err"' _ "$stub"
   check "ticket.sh create prints only the URL" diff "$stub/out" <(echo https://github.com/o/r/issues/12)
-  check "ticket.sh create names only the steps left" diff <(grep '^  ' "$stub/err") <(printf '  scripts/ticket.sh %s\n' 'unready 12' 'block 12 8')
+  check "ticket.sh create names only the steps left" diff <(grep '^  ' "$stub/err") <(printf '  .claude/agents-workflow/ticket.sh %s\n' 'unready 12' 'block 12 8')
   check "ticket.sh create does the steps that work" grep -q 'issues/12/dependencies/blocked_by -F issue_id=700' "$stub/created"
   check "ticket.sh create attaches the parent" grep -q 'issues/9/sub_issues -F sub_issue_id=1200' "$stub/created"
-  check "ticket.sh create rejects a bad parent" bash -c '! PATH="$1:$PATH" scripts/ticket.sh create task T "$1/body" --tier junior --parent x 2>/dev/null' _ "$stub"
+  check "ticket.sh create rejects a bad parent" bash -c '! PATH="$1:$PATH" .claude/agents-workflow/ticket.sh create task T "$1/body" --tier junior --parent x 2>/dev/null' _ "$stub"
   # check and pr-milestone: PR 20 belongs to ticket 5, 21 to a ticket without a
   # milestone, and 22 to no ticket.
   cat >"$stub/gh" <<'STUB'
@@ -193,14 +193,14 @@ case "$*" in
 esac
 STUB
   for args in "'Prints CSV' 'No such item'" "'Prints CSV' Prints" "'Prints CSV' 'Old item'" "'Prints CSV' CSV" "'Prints CSV' ''"; do
-    check "ticket.sh check refuses: $args" bash -c '! PATH="$1:$PATH" bash -c "scripts/ticket.sh check 3 $2" 2>/dev/null' _ "$stub" "$args"
+    check "ticket.sh check refuses: $args" bash -c '! PATH="$1:$PATH" bash -c ".claude/agents-workflow/ticket.sh check 3 $2" 2>/dev/null' _ "$stub" "$args"
   done
   check "ticket.sh check writes nothing when refusing" test ! -e "$stub/ticked"
-  PATH="$stub:$PATH" scripts/ticket.sh check 3 'Prints JSON' 'a\b & c' || true
+  PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh check 3 'Prints JSON' 'a\b & c' || true
   check "ticket.sh check ticks several items at once" diff "$stub/ticked" <(printf '## Done when\n\n- [x] Parses a\\b & c\n- [x] Old item\n- [ ] Prints CSV\n- [x] Prints JSON\n')
-  check "ticket.sh pr-milestone accepts a ticket without a milestone" env PATH="$stub:$PATH" scripts/ticket.sh pr-milestone 21
-  check "ticket.sh pr-milestone rejects a branch without a ticket" bash -c '! PATH="$1:$PATH" scripts/ticket.sh pr-milestone 22 2>/dev/null' _ "$stub"
-  check "ticket.sh pr-milestone finds the ticket's milestone" env PATH="$stub:$PATH" scripts/ticket.sh pr-milestone 20
+  check "ticket.sh pr-milestone accepts a ticket without a milestone" env PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh pr-milestone 21
+  check "ticket.sh pr-milestone rejects a branch without a ticket" bash -c '! PATH="$1:$PATH" .claude/agents-workflow/ticket.sh pr-milestone 22 2>/dev/null' _ "$stub"
+  check "ticket.sh pr-milestone finds the ticket's milestone" env PATH="$stub:$PATH" .claude/agents-workflow/ticket.sh pr-milestone 20
   check "ticket.sh pr-milestone sets only that one" diff "$stub/edits" <(echo 'pr edit 20 --milestone DEST0003: Viewer')
   cat >"$stub/gh" <<'STUB'
 #!/usr/bin/env bash
@@ -213,11 +213,11 @@ cat <<'JSON'
   "comments": {"nodes": [{"body": "Hi.", "author": null, "authorAssociation": "NONE"}]}}}}}
 JSON
 STUB
-  check "pr-comments.sh prints unresolved threads and authors" diff <(PATH="$stub:$PATH" scripts/pr-comments.sh 9) <(printf '%s\n' \
+  check "pr-comments.sh prints unresolved threads and authors" diff <(PATH="$stub:$PATH" .claude/agents-workflow/pr-comments.sh 9) <(printf '%s\n' \
     '## Reviews' '- own (OWNER), CHANGES_REQUESTED: Two things.' '' \
     '## Unresolved threads' '- src/a.py:7' '  - own (OWNER): Rename this.' '' \
     '## Comments' '- ghost (NONE): Hi.')
-  check "pr-comments.sh rejects a bad number" bash -c '! PATH="$1:$PATH" scripts/pr-comments.sh x 2>/dev/null' _ "$stub"
+  check "pr-comments.sh rejects a bad number" bash -c '! PATH="$1:$PATH" .claude/agents-workflow/pr-comments.sh x 2>/dev/null' _ "$stub"
   cat >"$stub/gh" <<'STUB'
 #!/usr/bin/env bash
 cat <<'JSON'
@@ -230,12 +230,12 @@ cat <<'JSON'
   "comments": {"totalCount": 1, "nodes": [{"body": "Hi.", "createdAt": "2026-01-02T03:04:05Z", "author": null, "authorAssociation": "NONE"}]}}}}}
 JSON
 STUB
-  check "ticket-show.sh prints fields, links, body, and comments" diff <(PATH="$stub:$PATH" scripts/ticket-show.sh 9) <(printf '%s\n' \
+  check "ticket-show.sh prints fields, links, body, and comments" diff <(PATH="$stub:$PATH" .claude/agents-workflow/ticket-show.sh 9) <(printf '%s\n' \
     '# #9 Export' '' '- URL: https://github.com/o/r/issues/9' '- State: closed, not planned' '- Status: none' \
     '- Author: own (OWNER)' '- Labels: kind:task, tier:junior' '- Milestone: none' '- Assignees: none' \
     '- Parent: #4 Slice (open)' '- Sub-issues: none' '- Blocked by: #5 Parser (closed)' \
     '' '# Body' '' 'Why.' '' '- [ ] x' '' '# Comments (1 of 1)' '' '## ghost (NONE), 2026-01-02T03:04:05Z' '' 'Hi.')
-  check "ticket-show.sh rejects a bad number" bash -c '! PATH="$1:$PATH" scripts/ticket-show.sh x 2>/dev/null' _ "$stub"
+  check "ticket-show.sh rejects a bad number" bash -c '! PATH="$1:$PATH" .claude/agents-workflow/ticket-show.sh x 2>/dev/null' _ "$stub"
   rm -rf "$stub"
 }
 
@@ -284,10 +284,10 @@ STUB
     git branch 12-other
   )
   echo 'Reviewer: junior-reviewer' >"$t/details"
-  check "ticket.sh reviewed records a pass" bash -c 'cd "$1/repo" && PATH="$1/bin:$PATH" "$2/scripts/ticket.sh" reviewed 1 1-reviewed "$1/details"' _ "$t" "$root"
+  check "ticket.sh reviewed records a pass" bash -c 'cd "$1/repo" && PATH="$1/bin:$PATH" "$2/.claude/agents-workflow/ticket.sh" reviewed 1 1-reviewed "$1/details"' _ "$t" "$root"
   sha=$(git -C "$t/repo" rev-parse main)
   check "ticket.sh reviewed names the commit" diff "$t/bin/comment" <(printf 'Review passed at %s\n\nReviewer: junior-reviewer\n' "$sha")
-  check "ticket.sh reviewed refuses another ticket's branch" bash -c 'cd "$1/repo" && ! PATH="$1/bin:$PATH" "$2/scripts/ticket.sh" reviewed 1 12-other "$1/details" 2>/dev/null' _ "$t" "$root"
+  check "ticket.sh reviewed refuses another ticket's branch" bash -c 'cd "$1/repo" && ! PATH="$1/bin:$PATH" "$2/.claude/agents-workflow/ticket.sh" reviewed 1 12-other "$1/details" 2>/dev/null' _ "$t" "$root"
 
   jq -n --rawfile pass "$t/bin/comment" '
     def issue($n; $comments): {number: $n, title: "T\($n)", body: "## Done when\r\n\r\n- [ ] x",
@@ -300,7 +300,7 @@ STUB
       issue(4; []), issue(5; []), issue(6; [])]}}}}' >"$t/bin/issues.json"
   jq -n '[[4, false, "Closes #4"], [5, true, "Closes #5"], [6, false, "Refs #6, closes #60"]]
     | map({number: (.[0] + 100), headRefName: "\(.[0])-x", baseRefName: "main", isDraft: .[1], body: .[2]})' >"$t/bin/prs.json"
-  out=$(cd "$t/repo" && PATH="$t/bin:$PATH" "$root/scripts/ticket-graph.sh") || true
+  out=$(cd "$t/repo" && PATH="$t/bin:$PATH" "$root/.claude/agents-workflow/ticket-graph.sh") || true
   check "ticket-graph: only the user's own record at the branch's commit counts" jq -e 'map(select(.reviewed) | .number) == [1]' <<<"$out"
   check "ticket-graph: finished is reviewed, or a non-draft PR that closes the ticket" jq -e 'map(select(.finished) | .number) == [1, 4]' <<<"$out"
   check "ticket-graph: branches and Done when are found" jq -e '.[0].branches == ["1-reviewed"] and all(.[]; .hasDoneWhen)' <<<"$out"
@@ -323,16 +323,16 @@ export -f rule_matches
 # The settings fragment is merged in, and a second install run changes nothing.
 check_settings() {
   check "settings.json is valid JSON" jq -e . .claude/settings.json
-  check "settings: ticket.sh claim allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh claim:*)")' .claude/settings.json
-  check "settings: ticket.sh tier allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh tier:*)")' .claude/settings.json
-  check "settings: ticket.sh kind allowed" rule_matches allow "scripts/ticket.sh kind 7 task"
-  check "settings: ticket-show.sh allowed" rule_matches allow "scripts/ticket-show.sh 7"
-  check "settings: ticket.sh body asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh body:*)")' .claude/settings.json
-  check "settings: ticket.sh answered asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh answered:*)")' .claude/settings.json
-  check "settings: pr-comments.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/pr-comments.sh:*)")' .claude/settings.json
-  check "settings: ticket.sh milestone-close asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh milestone-close:*)")' .claude/settings.json
+  check "settings: ticket.sh claim allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/ticket.sh claim:*)")' .claude/settings.json
+  check "settings: ticket.sh tier allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/ticket.sh tier:*)")' .claude/settings.json
+  check "settings: ticket.sh kind allowed" rule_matches allow ".claude/agents-workflow/ticket.sh kind 7 task"
+  check "settings: ticket-show.sh allowed" rule_matches allow ".claude/agents-workflow/ticket-show.sh 7"
+  check "settings: ticket.sh body asks" jq -e '.permissions.ask | index("Bash(.claude/agents-workflow/ticket.sh body:*)")' .claude/settings.json
+  check "settings: ticket.sh answered asks" jq -e '.permissions.ask | index("Bash(.claude/agents-workflow/ticket.sh answered:*)")' .claude/settings.json
+  check "settings: pr-comments.sh allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/pr-comments.sh:*)")' .claude/settings.json
+  check "settings: ticket.sh milestone-close asks" jq -e '.permissions.ask | index("Bash(.claude/agents-workflow/ticket.sh milestone-close:*)")' .claude/settings.json
   for c in create block unblock check sub-issue milestone-create; do
-    check "settings: ticket.sh $c allowed" jq -e --arg r "Bash(scripts/ticket.sh $c:*)" '.permissions.allow | index($r)' .claude/settings.json
+    check "settings: ticket.sh $c allowed" jq -e --arg r "Bash(.claude/agents-workflow/ticket.sh $c:*)" '.permissions.allow | index($r)' .claude/settings.json
   done
   check "settings: raw gh issue create denied" jq -e '.permissions.deny | index("Bash(gh issue create:*)")' .claude/settings.json
   for c in issue_write sub_issue_write add_issue_comment update_issue_comment update_issue_status update_pull_request merge_pull_request; do
@@ -360,20 +360,23 @@ check_settings() {
   done
   check "settings: git branch -D not allowed" jq -e '(.permissions.allow | map(test("^Bash\\(git branch(:|\\))")) | any) | not' .claude/settings.json
   check "scout forbids git -C and raw gh api" bash -c 'grep -q "Never use raw .gh api" .claude/agents/scout.md && grep -q "Never use .git -C" .claude/agents/scout.md'
-  check "settings: milestones.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/milestones.sh)")' .claude/settings.json
-  check "settings: move-doc.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/move-doc.sh:*)")' .claude/settings.json
-  check "settings: template-changes.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/agents-workflow/template-changes.sh)")' .claude/settings.json
+  check "settings: milestones.sh allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/milestones.sh)")' .claude/settings.json
+  check "settings: move-doc.sh allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/move-doc.sh:*)")' .claude/settings.json
+  check "settings: template-changes.sh allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/template-changes.sh)")' .claude/settings.json
   for c in "list" "create bug T f" "comment 3 f"; do
-    check "settings: template-issue.sh allowed: $c" rule_matches allow "scripts/agents-workflow/template-issue.sh $c"
+    check "settings: template-issue.sh allowed: $c" rule_matches allow ".claude/agents-workflow/template-issue.sh $c"
   done
   check "settings: raw gh issue edit denied" jq -e '.permissions.deny | index("Bash(gh issue edit:*)")' .claude/settings.json
   check "settings: gh pr merge denied" jq -e '.permissions.deny | index("Bash(gh pr merge:*)")' .claude/settings.json
   check "settings: no duplicate allow rules" jq -e '(.permissions.allow | length) == (.permissions.allow | unique | length)' .claude/settings.json
   check ".gitignore: managed block once" test "$(grep -c '^# >>> agents-workflow' .gitignore)" = 1
+  sed -i 's|^# >>> agents-workflow .*|# >>> agents-workflow (managed by scripts/agents-workflow/install.sh) >>>|' .gitignore
+  .claude/agents-workflow/install.sh
+  check ".gitignore: block with an older marker is replaced" test "$(grep -c '^# >>> agents-workflow' .gitignore)" = 1
 
   local before after
   before=$(cat .claude/settings.json .gitignore | sha256sum)
-  scripts/agents-workflow/install.sh
+  .claude/agents-workflow/install.sh
   after=$(cat .claude/settings.json .gitignore | sha256sum)
   if [[ $before == "$after" ]]; then pass "install.sh is idempotent"; else fail "install.sh is idempotent"; fi
 }
@@ -409,26 +412,26 @@ check_move_doc() {
   printf '# INT9001\n\nStatus: Draft\nDestination: [DEST9001](../../destinations/open/DEST9001-goal.md)\n' >"$int"
   printf 'Root link: [ADR9001](%s).\n' "$adr1" >MOVE-DOC-FIXTURE.md
 
-  check "move-doc: accept an ADR" scripts/move-doc.sh ADR9001 accepted
+  check "move-doc: accept an ADR" .claude/agents-workflow/move-doc.sh ADR9001 accepted
   check "move-doc: ADR moved" test -f "$docs/decisions/accepted/ADR9001-first.md" -a ! -e "$adr1"
   check "move-doc: Status set" grep -qx 'Status: Accepted' "$docs/decisions/accepted/ADR9001-first.md"
   check "move-doc: incoming link rewritten, anchor kept" grep -qF '](../../decisions/accepted/ADR9001-first.md#decision)' "$dest"
   check "move-doc: link from repo root rewritten" grep -qF "]($docs/decisions/accepted/ADR9001-first.md)" MOVE-DOC-FIXTURE.md
   check "move-doc: link into the old folder kept working" grep -qF '](../proposed/ADR9002-second.md#context)' "$docs/decisions/accepted/ADR9001-first.md"
 
-  check "move-doc: supersede an ADR" scripts/move-doc.sh ADR9002 superseded ADR9001
+  check "move-doc: supersede an ADR" .claude/agents-workflow/move-doc.sh ADR9002 superseded ADR9001
   check "move-doc: Superseded by links forward" grep -qxF 'Status: Superseded by [ADR9001](../accepted/ADR9001-first.md)' "$docs/decisions/superseded/ADR9002-second.md"
   check "move-doc: link to superseded ADR rewritten" grep -qF '](../superseded/ADR9002-second.md#context)' "$docs/decisions/accepted/ADR9001-first.md"
 
-  check "move-doc: reject an intent with a reason" scripts/move-doc.sh INT9001 rejected "covered elsewhere"
+  check "move-doc: reject an intent with a reason" .claude/agents-workflow/move-doc.sh INT9001 rejected "covered elsewhere"
   check "move-doc: rejection reason kept" grep -qx 'Status: Rejected: covered elsewhere' "$docs/intents/rejected/INT9001-want.md"
-  check "move-doc: reach a destination" scripts/move-doc.sh DEST9001 reached
+  check "move-doc: reach a destination" .claude/agents-workflow/move-doc.sh DEST9001 reached
   check "move-doc: links to the moved destination rewritten" grep -qF '](../../destinations/reached/DEST9001-goal.md)' "$docs/intents/rejected/INT9001-want.md"
 
-  check "move-doc: rejects a state the kind lacks" bash -c '! scripts/move-doc.sh DEST9001 accepted 2>/dev/null'
-  check "move-doc: rejects an unknown ID" bash -c '! scripts/move-doc.sh ADR9999 accepted 2>/dev/null'
-  check "move-doc: rejects a malformed ID" bash -c '! scripts/move-doc.sh XYZ1 accepted 2>/dev/null'
-  check "move-doc: superseded needs an ID" bash -c '! scripts/move-doc.sh ADR9001 superseded 2>/dev/null'
+  check "move-doc: rejects a state the kind lacks" bash -c '! .claude/agents-workflow/move-doc.sh DEST9001 accepted 2>/dev/null'
+  check "move-doc: rejects an unknown ID" bash -c '! .claude/agents-workflow/move-doc.sh ADR9999 accepted 2>/dev/null'
+  check "move-doc: rejects a malformed ID" bash -c '! .claude/agents-workflow/move-doc.sh XYZ1 accepted 2>/dev/null'
+  check "move-doc: superseded needs an ID" bash -c '! .claude/agents-workflow/move-doc.sh ADR9001 superseded 2>/dev/null'
   rm -f MOVE-DOC-FIXTURE.md
 }
 
@@ -440,15 +443,15 @@ check_template_changes() {
   t=$(mktemp -d)
   gt() { git -C "$t" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
   gt init --quiet --initial-branch=main
-  mkdir -p "$t/template/{{ docs_dir }}/decisions" "$t/template/scripts/agents-workflow"
+  mkdir -p "$t/template/{{ docs_dir }}/decisions" "$t/template/{{ claude_dir }}/agents-workflow"
   printf 'project_name:\n  type: str\n' >"$t/copier.yml"
   printf '# Glossary\n' >"$t/template/{{ docs_dir }}/glossary.md.jinja"
   printf '# Decisions\n' >"$t/template/{{ docs_dir }}/decisions/README.md.jinja"
-  printf '{"allow": ["Bash(old)"]}\n' >"$t/template/scripts/agents-workflow/claude-settings.json.jinja"
+  printf '{"allow": ["Bash(old)"]}\n' >"$t/template/{{ claude_dir }}/agents-workflow/claude-settings.json.jinja"
   gt add -A && gt commit --quiet -m 'First'
   c1=$(gt rev-parse --short HEAD)
   printf '# Glossary\n\nFixture term\n' >"$t/template/{{ docs_dir }}/glossary.md.jinja"
-  printf '{"allow": ["Bash(new)"]}\n' >"$t/template/scripts/agents-workflow/claude-settings.json.jinja"
+  printf '{"allow": ["Bash(new)"]}\n' >"$t/template/{{ claude_dir }}/agents-workflow/claude-settings.json.jinja"
   gt add -A && gt commit --quiet -m 'Rename the fixture rule' -m 'Why it changed.' \
     -m 'Migration: run the fixture step
 on two lines.' -m 'Co-Authored-By: Fixture <f@example.com>'
@@ -457,7 +460,7 @@ on two lines.' -m 'Co-Authored-By: Fixture <f@example.com>'
   c3=$(gt rev-parse --short HEAD)
   gt tag v1.0.0 "$c1"
 
-  out=$(scripts/agents-workflow/template-changes.sh --source "$t" "$c1" "$c3" 2>&1) || true
+  out=$(.claude/agents-workflow/template-changes.sh --source "$t" "$c1" "$c3" 2>&1) || true
   check "template-changes: lists the commits" grep -qF -- "- $c3 Ask a new question" <<<"$out"
   check "template-changes: collects the migration note" grep -qx 'on two lines.' <<<"$out"
   check "template-changes: migration note stops at its paragraph" bash -c '! awk "/^## Migration notes/{p=1} /^## Questions/{p=0} p" <<<"$1" | grep -q "Co-Authored-By"' _ "$out"
@@ -465,18 +468,18 @@ on two lines.' -m 'Co-Authored-By: Fixture <f@example.com>'
   check "template-changes: diffs the questions" grep -qx '+new_question:' <<<"$out"
   check "template-changes: diffs the skipped files" grep -qx '+Fixture term' <<<"$out"
   check "template-changes: diffs the settings fragment" grep -qF '+{"allow": ["Bash(new)"]}' <<<"$out"
-  check "template-changes: defaults to the newest tag" bash -c 'scripts/agents-workflow/template-changes.sh --source "$1" "$2" | grep -q "^Up to date"' _ "$t" "$c1"
-  check "template-changes: resolves describe output" bash -c 'scripts/agents-workflow/template-changes.sh --source "$1" "v1.0.0-2-g$2-dirty" "$2" | grep -q "^Up to date"' _ "$t" "$c3"
-  check "template-changes: rejects an unknown revision" bash -c '! scripts/agents-workflow/template-changes.sh --source "$1" deadbeef 2>/dev/null' _ "$t"
+  check "template-changes: defaults to the newest tag" bash -c '.claude/agents-workflow/template-changes.sh --source "$1" "$2" | grep -q "^Up to date"' _ "$t" "$c1"
+  check "template-changes: resolves describe output" bash -c '.claude/agents-workflow/template-changes.sh --source "$1" "v1.0.0-2-g$2-dirty" "$2" | grep -q "^Up to date"' _ "$t" "$c3"
+  check "template-changes: rejects an unknown revision" bash -c '! .claude/agents-workflow/template-changes.sh --source "$1" deadbeef 2>/dev/null' _ "$t"
   # The defaults come from the answers file. Not this project's own: copier
   # renders a dirty template checkout from a temporary commit, so its _commit
   # doesn't exist in the checkout. A copy of the script reads a fixture instead.
   local p
   p=$(mktemp -d)
-  mkdir -p "$p/scripts/agents-workflow"
-  cp scripts/agents-workflow/template-changes.sh "$p/scripts/agents-workflow/"
+  mkdir -p "$p/.claude/agents-workflow"
+  cp .claude/agents-workflow/template-changes.sh "$p/.claude/agents-workflow/"
   printf "_commit: %s\n_src_path: '%s'\n" "$c1" "$t" >"$p/.copier-answers.agents.yml"
-  out=$("$p/scripts/agents-workflow/template-changes.sh" 2>&1) || true
+  out=$("$p/.claude/agents-workflow/template-changes.sh" 2>&1) || true
   check "template-changes: reads _commit and _src_path from the answers file" grep -q "^From:   $c1 " <<<"$out"
   rm -rf "$t" "$p"
 }
@@ -486,9 +489,9 @@ on two lines.' -m 'Co-Authored-By: Fixture <f@example.com>'
 check_template_issue() {
   local p src script
   p=$(mktemp -d)
-  script=$p/scripts/agents-workflow/template-issue.sh
-  mkdir -p "$p/scripts/agents-workflow" "$p/bin"
-  cp scripts/agents-workflow/template-issue.sh "$script"
+  script=$p/.claude/agents-workflow/template-issue.sh
+  mkdir -p "$p/.claude/agents-workflow" "$p/bin"
+  cp .claude/agents-workflow/template-issue.sh "$script"
   cat >"$p/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"${0%/*}/calls"

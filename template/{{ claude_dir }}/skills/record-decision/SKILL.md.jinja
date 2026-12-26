@@ -16,17 +16,17 @@ The source of truth is the "Decisions" section of `{{ docs_dir }}/workflow.md`, 
 
 ## Status changes
 
-Run `scripts/move-doc.sh`. It moves the file to the folder for the new status, sets the Status line, and rewrites every link to the file. Never move the file or edit the Status line by hand.
+Run `.claude/agents-workflow/move-doc.sh`. It moves the file to the folder for the new status, sets the Status line, and rewrites every link to the file. Never move the file or edit the Status line by hand.
 
-- **Accepted:** `scripts/move-doc.sh ADRnnnn accepted`.
-- **Superseded:** the replacing ADR is accepted. `scripts/move-doc.sh <old ADRnnnn> superseded <new ADRnnnn>` sets `Superseded by` with a link to the new one.
-- **Rejected:** `scripts/move-doc.sh ADRnnnn rejected`. A rejected option is recorded so it isn't proposed again by accident.
+- **Accepted:** `.claude/agents-workflow/move-doc.sh ADRnnnn accepted`.
+- **Superseded:** the replacing ADR is accepted. `.claude/agents-workflow/move-doc.sh <old ADRnnnn> superseded <new ADRnnnn>` sets `Superseded by` with a link to the new one.
+- **Rejected:** `.claude/agents-workflow/move-doc.sh ADRnnnn rejected`. A rejected option is recorded so it isn't proposed again by accident.
 
 ## Links
 
-Link ADRs and destinations with relative Markdown links to the file where it is now, such as `[ADR0003](../../decisions/accepted/ADR0003-csv-output.md)` from a destination page. `scripts/move-doc.sh` keeps them working when a file moves. In issues and PRs, write the bare ID (`ADR0003`): `scripts/ticket-graph.sh` picks it up from there.
+Link ADRs and destinations with relative Markdown links to the file where it is now, such as `[ADR0003](../../decisions/accepted/ADR0003-csv-output.md)` from a destination page. `.claude/agents-workflow/move-doc.sh` keeps them working when a file moves. In issues and PRs, write the bare ID (`ADR0003`): `.claude/agents-workflow/ticket-graph.sh` picks it up from there.
 
 ## Checks
 
-- Check that every relative link you added resolves to an existing file, and read the files `scripts/move-doc.sh` reports it rewrote.
+- Check that every relative link you added resolves to an existing file, and read the files `.claude/agents-workflow/move-doc.sh` reports it rewrote.
 - Run `{{ check_command }}` before calling the work done.

@@ -4,7 +4,7 @@ A copier template that adds an agent-based workflow for Claude Code (orchestrato
 
 ## Layout
 
-- `copier.yml`: questions, `_skip_if_exists`, and the tasks (`git init`, then `scripts/agents-workflow/install.sh`).
+- `copier.yml`: questions, `_skip_if_exists`, and the tasks (`git init`, then `.claude/agents-workflow/install.sh`).
 - `template/`: the rendered tree (`_subdirectory`). Files ending in `.jinja` are rendered; all others are copied verbatim.
 - `includes/`: Jinja partials shared by the junior/senior agent pairs. Includes resolve from the repository root, not from `template/`, so they are never copied into projects.
 - `test/`: one directory per scenario with a `run_test.sh`, and `lib.sh` with the shared checks. Generated projects land in `test/*/files` (ignored).
@@ -19,12 +19,12 @@ A copier template that adds an agent-based workflow for Claude Code (orchestrato
 ## Rules for the template
 
 - **Never overwrite a file a project template owns** (`CLAUDE.md`, `README.md`, `Justfile`, `.envrc`, `.pre-commit-config.yaml`, ...). Process rules go in `.claude/rules/agent-workflow.md`, which Claude Code loads at session start. The starter `CLAUDE.md` is generated only when `generate_claude_md` is answered yes.
-- **Shared files are merged, not written:** `.claude/settings.json` through `scripts/agents-workflow/claude-settings.json.jinja` and `merge-settings.jq`, and `.gitignore` through the managed block from `scripts/agents-workflow/gitignore`. `install.sh` must stay idempotent; `check_settings` in `test/lib.sh` tests that.
+- **Shared files are merged, not written:** `.claude/settings.json` through `.claude/agents-workflow/claude-settings.json.jinja` and `merge-settings.jq`, and `.gitignore` through the managed block from `.claude/agents-workflow/gitignore`. `install.sh` must stay idempotent; `check_settings` in `test/lib.sh` tests that.
 - **Answers live in `.copier-answers.agents.yml`**, so this template and the project template update independently. Don't rename it.
 - **Project-owned files** (glossary, decisions and destinations READMEs, the starter `CLAUDE.md`) belong in `_skip_if_exists`.
 - **Keep the agent pairs in sync through `includes/`:** shared rules go in a partial, tier-specific sections stay in the agent file. Each agent still gets a full rendered copy, because an agent's body is its system prompt and survives compaction. `check_shared_rules` compares the rendered `## Rules` sections.
 - **The same facts appear in several places** (`Closes`/`Refs`, the verdicts, git-spice detection, the tracker scripts): the rules file, `workflow.md`, the skills, and the agents. Change all of them together.
-- **Every command a skill tells an agent to run must be non-interactive** (e.g. `gs branch submit` with `--no-web --no-draft --title --body`), and every tracker write goes through `scripts/ticket.sh`, because raw `gh issue edit/close/comment` and `gh pr edit` are denied.
+- **Every command a skill tells an agent to run must be non-interactive** (e.g. `gs branch submit` with `--no-web --no-draft --title --body`), and every tracker write goes through `.claude/agents-workflow/ticket.sh`, because raw `gh issue edit/close/comment` and `gh pr edit` are denied.
 - **Detect git-spice with `git rev-parse --verify --quiet refs/spice/data`**, never with a `gs` command: `gs log short -a` initialises git-spice in a repository that doesn't use it.
 
 ## Jinja and copier pitfalls
@@ -45,6 +45,6 @@ A copier template that adds an agent-based workflow for Claude Code (orchestrato
 ## Git
 
 - Commit messages: a short imperative subject, then a body that explains the why.
-- A commit that needs follow-up work in existing projects (moved or renamed files, a changed doc format, new labels, a changed project-owned file) gets a paragraph starting with `Migration:`, before the trailers, saying what a project must do. `scripts/agents-workflow/template-changes.sh` collects these paragraphs, and the `update-template` skill applies them. One paragraph only: the next blank line ends it. Leave it out when `copier update` and `install.sh` handle everything.
+- A commit that needs follow-up work in existing projects (moved or renamed files, a changed doc format, new labels, a changed project-owned file) gets a paragraph starting with `Migration:`, before the trailers, saying what a project must do. `.claude/agents-workflow/template-changes.sh` collects these paragraphs, and the `update-template` skill applies them. One paragraph only: the next blank line ends it. Leave it out when `copier update` and `install.sh` handle everything.
 - `template-changes.sh` hard-codes the sources of the `_skip_if_exists` files. Change both together.
 - Commits are unsigned inside the sandbox: pass `-c commit.gpgsign=false`.

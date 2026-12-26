@@ -23,5 +23,6 @@ check "no worktrunk config by default" test ! -e .config/wt.toml
 check "signing disabled by default" jq -e '.env.GIT_CONFIG_VALUE_0 == "false"' .claude/settings.json
 check "check command allowed" jq -e '.permissions.allow | index("Bash(just check)")' .claude/settings.json
 check "no CLAUDE.md unless asked" test ! -e CLAUDE.md
+check "no top-level scripts dir" test ! -e scripts
 
 finish

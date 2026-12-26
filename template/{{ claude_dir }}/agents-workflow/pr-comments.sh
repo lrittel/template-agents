@@ -3,7 +3,7 @@
 # their file and line, and general comments. `gh pr view --comments` leaves the
 # inline threads out.
 #
-#   scripts/pr-comments.sh <pr>
+#   .claude/agents-workflow/pr-comments.sh <pr>
 #
 # Read-only: a fixed query, so Claude Code permission rules can allow it instead
 # of allowing raw `gh api` (which can also write). Each author is printed with
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 [[ $# -eq 1 && $1 =~ ^[0-9]+$ ]] || {
-  echo "Usage: scripts/pr-comments.sh <pr>" >&2
+  echo "Usage: .claude/agents-workflow/pr-comments.sh <pr>" >&2
   exit 2
 }
 

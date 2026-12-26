@@ -11,7 +11,7 @@ The source of truth is the "Execution sessions" section of `{{ docs_dir }}/workf
 
 Restacking rewrites history, like `git rebase`. Check whether git-spice tracks the repository (`git rev-parse --verify --quiet refs/spice/data` exits 0), then inspect the stack with `gs log short -a`, or `git log` without git-spice. If any branch above the one that changed is already submitted, confirm with the user before restacking. The next submit will need a force-push.
 
-The working tree must be clean. Note which branches the ticket graph reports as `reviewed` (`scripts/ticket-graph.sh`): restacking changes their commits, so their records need renewing afterwards.
+The working tree must be clean. Note which branches the ticket graph reports as `reviewed` (`.claude/agents-workflow/ticket-graph.sh`): restacking changes their commits, so their records need renewing afterwards.
 
 ## Restack after a lower branch changes
 
@@ -21,7 +21,7 @@ The working tree must be clean. Note which branches the ticket graph reports as 
 ## After the bottom PR merges
 
 1. **Update the trunk:** `git switch {{ trunk_branch }}`, then `git pull --ff-only origin {{ trunk_branch }}`. If it can't fast-forward, stop and tell the user. Check that it now holds the merged work.
-2. **Retarget** the next PR: `scripts/ticket.sh pr-base <number> {{ trunk_branch }}`.
+2. **Retarget** the next PR: `.claude/agents-workflow/ticket.sh pr-base <number> {{ trunk_branch }}`.
 3. **Move the rest of the stack** onto `{{ trunk_branch }}`, without the merged branch's own commits. A plain restack isn't enough: git-spice would keep the merged branch as the base, and a plain rebase replays commits that a squash merge has already landed, which conflicts. If several PRs merged, `<merged-branch>` is the topmost of them, and `<next-branch>` the one above it.
    - **With git-spice:** `gs upstack onto {{ trunk_branch }} --branch <next-branch>`.
    - **Without it:** `git rebase --update-refs --onto {{ trunk_branch }} <merged-branch> <top-branch>`.
@@ -30,7 +30,7 @@ Leave the merged branch in place. `gs repo sync` would delete it, and `.claude/s
 
 ## After any restack
 
-- **No conflicts:** run `{{ check_command }}` on each restacked branch. For each branch that was `reviewed` before, and still passes, renew the record: write "Restacked onto `<base>` without conflicts" to a file under `$TMPDIR`, and run `scripts/ticket.sh reviewed <nn> <branch> <file>`.
+- **No conflicts:** run `{{ check_command }}` on each restacked branch. For each branch that was `reviewed` before, and still passes, renew the record: write "Restacked onto `<base>` without conflicts" to a file under `$TMPDIR`, and run `.claude/agents-workflow/ticket.sh reviewed <nn> <branch> <file>`.
 - **Conflicts, or a failing check:** the review no longer covers the branch. After resolving it, run the reviewer of the ticket's tier again, as `execute-ticket` describes. Don't renew the record yourself.
 
 Do not submit here. Pushing and updating PRs is the `submit-ticket` skill.

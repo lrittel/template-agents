@@ -2,7 +2,7 @@
 # Prints one issue in full: its fields, its links to other issues, the body, and
 # the comments. Works for open and closed issues.
 #
-#   scripts/ticket-show.sh <nn>
+#   .claude/agents-workflow/ticket-show.sh <nn>
 #
 # Outside a terminal, `gh issue view` prints either the body or the comments,
 # never both, and leaves out the status, the close reason, and the links.
@@ -16,7 +16,7 @@
 set -euo pipefail
 
 [[ $# -eq 1 && $1 =~ ^[0-9]+$ ]] || {
-  echo "Usage: scripts/ticket-show.sh <nn>" >&2
+  echo "Usage: .claude/agents-workflow/ticket-show.sh <nn>" >&2
   exit 2
 }
 

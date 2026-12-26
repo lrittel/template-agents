@@ -11,7 +11,7 @@
 #
 # This is safe in this repository only: its root is template source, and the
 # template's content lives under template/. Generated projects ignore a
-# shorter list (template/scripts/agents-workflow/gitignore), because there
+# shorter list (template/{{ claude_dir }}/agents-workflow/gitignore), because there
 # these paths can be real project files.
 /.bash_profile
 /.bashrc

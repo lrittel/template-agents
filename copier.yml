@@ -6,7 +6,7 @@
 # template owns (CLAUDE.md, README.md, Justfile, .gitignore, .envrc, ...).
 # A starter CLAUDE.md is generated only on request (generate_claude_md).
 # The two places where it has to touch shared files are handled by
-# scripts/agents-workflow/install.sh, which merges instead of overwriting.
+# .claude/agents-workflow/install.sh, which merges instead of overwriting.
 
 _subdirectory: template
 
@@ -19,7 +19,7 @@ _min_copier_version: "9.4"
 # Project-owned content: created once, never overwritten by an update.
 # CLAUDE.md is generated only when generate_claude_md is answered yes; listing
 # it here keeps `copier update` from overwriting it once it is filled in.
-# scripts/agents-workflow/template-changes.sh shows template changes to these
+# .claude/agents-workflow/template-changes.sh shows template changes to these
 # files for merging by hand: keep its path list in sync.
 _skip_if_exists:
   - CLAUDE.md
@@ -38,7 +38,7 @@ _tasks:
     when: "{{ _copier_operation == 'copy' }}"
   # Merge the workflow's Claude Code settings into .claude/settings.json and add
   # the sandbox-placeholder block to .gitignore. Idempotent.
-  - command: scripts/agents-workflow/install.sh
+  - command: .claude/agents-workflow/install.sh
 
 # The template's source tree spells `.claude` through this hidden answer, e.g.
 # `template/{{ claude_dir }}/agents/`. The Claude Code sandbox mounts
