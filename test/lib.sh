@@ -115,6 +115,17 @@ check_scripts() {
   check "ticket.sh block rejects a bad number" bash -c '! scripts/ticket.sh block 1 abc 2>/dev/null'
   check "ticket.sh milestone-close rejects a bad ID" bash -c '! scripts/ticket.sh milestone-close DEST4 2>/dev/null'
   rm -f "$body"
+  # A stub gh records the calls, so `ready` runs without network.
+  local stub
+  stub=$(mktemp -d)
+  printf '#!/usr/bin/env bash\necho "$*" >>"%s/calls"\n' "$stub" >"$stub/gh"
+  chmod +x "$stub/gh"
+  check "ticket.sh ready rejects a bad number in a list" bash -c '! PATH="$1:$PATH" scripts/ticket.sh ready 1 abc 2>/dev/null' _ "$stub"
+  check "ticket.sh ready rejects --critical alone" bash -c '! PATH="$1:$PATH" scripts/ticket.sh ready --critical 2>/dev/null' _ "$stub"
+  check "ticket.sh ready writes nothing when refusing" test ! -e "$stub/calls"
+  check "ticket.sh ready takes a list" env PATH="$stub:$PATH" scripts/ticket.sh ready 1 2 --critical
+  check "ticket.sh ready labels each issue" diff "$stub/calls" <(printf 'issue edit %s --add-label status:ready --add-label priority:critical\n' 1 2)
+  rm -rf "$stub"
   check "ticket.sh rejects bad milestone" bash -c '! scripts/ticket.sh pr-milestone 1 "not a dest" 2>/dev/null'
 }
 

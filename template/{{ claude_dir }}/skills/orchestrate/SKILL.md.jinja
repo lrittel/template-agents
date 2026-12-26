@@ -39,7 +39,7 @@ Planning needs the user, so it must not interrupt a run. If tickets are eligible
 3. Ask the user to pick. With four entries or fewer in total, use one multi-select question. With more, print the checklist as a numbered Markdown list and ask the user to reply with the numbers, because a question takes at most four options.
 4. Check the picked candidates. When one has an open blocker that is a candidate too and was not picked, add the blocker to the picks and say so. When the blocker can't be picked, warn that the ticket will wait.
 5. If the argument is `plan`, stop here: add no labels.
-6. Add `status:ready` to each picked candidate: `scripts/ticket.sh ready <nn>`. Picking a ticket is the user's approval, as "Status" in `workflow.md` describes. Never add the label to a ticket the user did not pick.
+6. Add `status:ready` to the picked candidates in one call: `scripts/ticket.sh ready <nn>...`. Picking a ticket is the user's approval, as "Status" in `workflow.md` describes. Never add the label to a ticket the user did not pick.
 7. Order the picked planning tickets. A ticket comes after the tickets that block it, or whose answers it plainly needs. Otherwise order by ticket number. Invoke `planning-session` once per ticket, in that order.
 8. Survey again, because labels and planning change what is Ready, and go on to step 3. If the user picked nothing, say that nothing is eligible and stop.
 

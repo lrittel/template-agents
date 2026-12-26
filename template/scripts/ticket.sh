@@ -21,7 +21,7 @@ Issues:
                                   planning. A task needs --tier, unless it is a gate
                                   (--needs-owner, no tier). Never status:ready.
   claim <nn>                      Assign yourself; the ticket becomes In progress.
-  ready <nn> [--critical]         Add status:ready (and priority:critical). Needs the user's approval.
+  ready <nn>... [--critical]      Add status:ready (and priority:critical). Needs the user's approval.
   unready <nn>                    Remove status:ready, e.g. from a reopened bug.
   comment <nn> <body-file>        Comment the contents of <body-file>.
   body <nn> <body-file>           Replace the issue body with <body-file>. Needs the user's approval.
@@ -92,13 +92,19 @@ claim)
   gh issue edit "$1" --add-assignee @me
   ;;
 ready)
-  [[ $# -eq 1 || ($# -eq 2 && $2 == --critical) ]] || die "usage: ready <nn> [--critical]"
-  number "$1"
-  if [[ $# -eq 2 ]]; then
-    gh issue edit "$1" --add-label status:ready --add-label priority:critical
-  else
-    gh issue edit "$1" --add-label status:ready
+  labels=(--add-label status:ready)
+  if [[ $# -gt 0 && ${!#} == --critical ]]; then
+    labels+=(--add-label priority:critical)
+    set -- "${@:1:$#-1}"
   fi
+  [[ $# -ge 1 ]] || die "usage: ready <nn>... [--critical]"
+  # Check every number before the first write, so a typo approves nothing.
+  for n in "$@"; do
+    number "$n"
+  done
+  for n in "$@"; do
+    gh issue edit "$n" "${labels[@]}"
+  done
   ;;
 unready)
   nargs 1 "$@"
