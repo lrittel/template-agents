@@ -169,6 +169,24 @@ STUB
   check "ticket.sh rejects bad milestone" bash -c '! scripts/ticket.sh pr-milestone 1 "not a dest" 2>/dev/null'
 }
 
+# run-copier.sh, the `nix run` wrapper, against a stub copier: only `copy` takes
+# the template; the others find it through this template's answers file.
+check_wrapper() {
+  local wrapper stub
+  wrapper=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/run-copier.sh
+  stub=$(mktemp -d)
+  printf '#!/usr/bin/env bash\necho "$*"\n' >"$stub/copier"
+  chmod +x "$stub/copier"
+  wrapped() { PATH="$stub:$PATH" "$wrapper" gh:o/t "$@"; }
+  check "run-copier: copy passes the template" test "$(wrapped copy --trust dst)" = "copy gh:o/t --trust dst"
+  for c in update recopy check-update; do
+    check "run-copier: $c passes the answers file, not the template" test "$(wrapped "$c" --trust)" = "$c --answers-file .copier-answers.agents.yml --trust"
+  done
+  check "run-copier: keeps the caller's answers file" test "$(wrapped update --answers-file=x.yml)" = "update --answers-file=x.yml"
+  check "run-copier: rejects a subcommand copier lacks" bash -c '! PATH="$1:$PATH" "$2" gh:o/t migrate 2>/dev/null' _ "$stub" "$wrapper"
+  rm -rf "$stub"
+}
+
 # ticket-graph.sh and `ticket.sh reviewed` against a stub gh, in a fixture
 # repository: a recorded pass makes a ticket finished until its branch moves.
 check_ticket_graph() {

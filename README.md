@@ -67,6 +67,7 @@ Apply the project template **first**.
   never overwrites it.
 - **Answers:** stored in `.copier-answers.agents.yml`, so `copier update` works
   for each template on its own: `copier update --answers-file .copier-answers.agents.yml --trust`.
+  `nix run "github:lrittel/template-agents" -- update --trust` passes that file for you.
 - **Updating:** run the `update-template` skill in the project. It runs that
   command on a branch, resolves conflicts, merges template changes into the
   files copier skips, removes permission rules the template dropped, applies

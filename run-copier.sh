@@ -2,34 +2,38 @@
 set -euo pipefail
 
 SCRIPT_NAME="$(basename "$0")"
+# This template's own answers file. Copier's default, .copier-answers.yml,
+# belongs to the project template underneath, such as template-python.
+ANSWERS_FILE=.copier-answers.agents.yml
 
 usage() {
     cat <<EOF
 Usage: $SCRIPT_NAME <template> <subcommand> [args...]
 
-Wrapper around copier that pre-fills the template path as the first positional
-argument to the given subcommand.
+Wrapper around copier. 'copy' gets the template as its first positional
+argument. The other subcommands read the template from the project's answers
+file, so they get '--answers-file $ANSWERS_FILE' instead, unless
+you pass that option yourself.
 
 Arguments:
   template      Path or URL to the copier template (required)
 
 Subcommands:
   copy          Copy the template to a destination directory
-  update        Update a copy from the template
-  recopy        Recopy the template into an existing destination
-  migrate       Migrate a copy to a new template
+  update        Update a project to a newer revision of its template
+  recopy        Generate a project again, dropping its own changes
+  check-update  Check whether a project's template has a newer revision
 
 Options:
   -h, --help    Show this help message and exit
 
-All arguments after <template> (except the subcommand itself) are passed
-through verbatim to copier.
+All arguments after the subcommand are passed through verbatim to copier.
 
 Examples:
   $SCRIPT_NAME ./my-template copy ./my-project
   $SCRIPT_NAME ./my-template copy ./my-project --data author=Jane
-  $SCRIPT_NAME gh:org/template update --defaults
-  $SCRIPT_NAME ./my-template recopy --overwrite
+  $SCRIPT_NAME gh:org/template update --trust --defaults
+  $SCRIPT_NAME gh:org/template recopy --trust --overwrite ./my-project
 EOF
 }
 
@@ -51,8 +55,18 @@ SUBCOMMAND="$1"
 shift
 
 case "$SUBCOMMAND" in
-    copy | update | recopy | migrate)
-        exec copier "$SUBCOMMAND" "$TEMPLATE" "$@"
+    copy)
+        exec copier copy "$TEMPLATE" "$@"
+        ;;
+    update | recopy | check-update)
+        for arg in "$@"; do
+            case "$arg" in
+                -a* | --answers-file | --answers-file=*)
+                    exec copier "$SUBCOMMAND" "$@"
+                    ;;
+            esac
+        done
+        exec copier "$SUBCOMMAND" --answers-file "$ANSWERS_FILE" "$@"
         ;;
     -h | --help)
         usage
@@ -60,7 +74,7 @@ case "$SUBCOMMAND" in
         ;;
     *)
         echo "$SCRIPT_NAME: unknown subcommand '$SUBCOMMAND'" >&2
-        echo "Valid subcommands: copy, update, recopy, migrate" >&2
+        echo "Valid subcommands: copy, update, recopy, check-update" >&2
         exit 1
         ;;
 esac
