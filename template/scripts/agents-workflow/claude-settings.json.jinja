@@ -16,6 +16,7 @@
       {{ ("Bash(git pull --ff-only origin " ~ trunk_branch ~ ")") | tojson }},
       "Bash(scripts/ticket-graph.sh)",
       "Bash(scripts/milestones.sh)",
+      "Bash(scripts/pr-comments.sh:*)",
       "Bash(scripts/move-doc.sh:*)",
       "Bash(scripts/agents-workflow/template-changes.sh)",
       "Bash(scripts/agents-workflow/template-changes.sh:*)",
@@ -52,6 +53,7 @@
     "ask": [
       "Bash(scripts/ticket.sh ready:*)",
       "Bash(scripts/ticket.sh body:*)",
+      "Bash(scripts/ticket.sh answered:*)",
       "Bash(scripts/ticket.sh milestone-close:*)",
       "Bash(scripts/ticket.sh close * not-planned)",
       "Bash(scripts/ticket.sh close * duplicate *)",

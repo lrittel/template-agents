@@ -19,7 +19,7 @@ Before the first ticket, run `scout` for a resume survey. A branch, commit, or P
 
 Run the tickets one at a time, in the order given. Each branch stacks on the previous one.
 
-1. **Read** the ticket with its comments: `gh issue view <nn> --comments`. Stop if it carries `needs:owner`, or if it is not Ready as "Tasks" in `{{ docs_dir }}/workflow.md` defines it. Report which condition fails.
+1. **Read** the ticket with `gh issue view <nn>`, then its comments with `gh issue view <nn> --comments`, which prints only those. Stop if it carries `needs:owner`, or if it is not Ready as "Tasks" in `{{ docs_dir }}/workflow.md` defines it. Report which condition fails.
 2. **Claim** it: `scripts/ticket.sh claim <nn>`.
 3. **Branch.** Name it `<nn>-<slug>`, as "Execution sessions" in `{{ docs_dir }}/workflow.md` describes. Stack it on the previous ticket's branch, or on `{{ trunk_branch }}`. When `orchestrate` didn't call you, update `{{ trunk_branch }}` before branching from it: `git switch {{ trunk_branch }}`, then `git pull --ff-only origin {{ trunk_branch }}`. If the pull fails, use the local trunk and say so in the report. If git-spice tracks the repository (`git rev-parse --verify --quiet refs/spice/data` exits 0), switch to the base and run `gs branch create <nn>-<slug>`. Otherwise run `git switch -c <nn>-<slug> <base>`.
    If the branch already exists, switch to it and continue. Uncommitted changes on it are an interrupted implementer's work (for example, a usage limit). Keep them, tell the implementer to start from them, and never stash or reset.

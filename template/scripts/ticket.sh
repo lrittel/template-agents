@@ -33,6 +33,8 @@ Issues:
   escalate <nn> <agent> <reason>  Record an escalation to tier:senior as a comment.
   promote <nn>                    Relabel tier:junior to tier:senior.
   needs-owner <nn> <body-file>    Comment <body-file> and add needs:owner.
+  answered <nn> [<body-file>]     Comment the owner's answer from <body-file>, if it isn't on the issue
+                                  yet, and remove needs:owner. Needs the user's approval.
   reviewed <nn> <branch> <body-file>
                                   Record that <branch>, which completes the ticket, passed review at its
                                   current commit, with <body-file> as details. ticket-graph.sh reads it.
@@ -281,6 +283,15 @@ needs-owner)
   body_file "$2"
   gh issue comment "$1" --body-file "$2"
   gh issue edit "$1" --add-label needs:owner
+  ;;
+answered)
+  [[ $# -eq 1 || $# -eq 2 ]] || die "usage: answered <nn> [<body-file>]"
+  number "$1"
+  if [[ $# -eq 2 ]]; then
+    body_file "$2"
+    gh issue comment "$1" --body-file "$2"
+  fi
+  gh issue edit "$1" --remove-label needs:owner
   ;;
 reviewed)
   nargs 3 "$@"

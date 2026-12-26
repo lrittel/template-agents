@@ -49,6 +49,7 @@ existing repository) and `scripts/agents-workflow/install.sh`.
 | `scripts/ticket.sh`                 | Every tracker write the agents make, one subcommand per step, so permissions can target each |
 | `scripts/ticket-graph.sh`           | The open issues as a JSON graph, which `orchestrate` builds its stacks from             |
 | `scripts/milestones.sh`             | Every milestone with its state and issue counts: a read-only lookup for the scout       |
+| `scripts/pr-comments.sh`            | A PR's reviews, unresolved inline threads, and comments: a read-only lookup             |
 | `scripts/move-doc.sh`               | Moves an intent, destination, or ADR to its new state folder, and rewrites the links to it |
 | `scripts/agents-workflow/`          | The settings fragment, the installer that merges it, the label setup script, and `template-changes.sh`, which reports what a template update brings |
 | `.config/wt.toml`                   | Optional: a worktrunk `pre-merge` hook that runs the check command                      |

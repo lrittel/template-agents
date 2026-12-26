@@ -35,7 +35,7 @@ check_layout() {
     .github/ISSUE_TEMPLATE/{task,bug,planning}.md \
     .github/ISSUE_TEMPLATE/config.yml \
     .github/pull_request_template.md \
-    scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh \
+    scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/pr-comments.sh \
     scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore,template-changes.sh} \
     "$docs"/{workflow,planning,orchestrate,glossary}.md \
     "$docs"/{decisions,destinations,intents}/README.md \
@@ -46,7 +46,7 @@ check_layout() {
     .copier-answers.agents.yml; do
     check "exists: $f" test -f "$f"
   done
-  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/move-doc.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh scripts/agents-workflow/template-changes.sh; do
+  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/pr-comments.sh scripts/move-doc.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh scripts/agents-workflow/template-changes.sh; do
     check "executable: $f" test -x "$f"
   done
 }
@@ -101,7 +101,7 @@ check_scripts() {
   check "ticket.sh rejects bad number" bash -c '! scripts/ticket.sh claim abc 2>/dev/null'
   check "ticket.sh rejects bad tier" bash -c '! scripts/ticket.sh tier 1 middle 2>/dev/null'
   check "ticket.sh body rejects missing file" bash -c '! scripts/ticket.sh body 1 /nonexistent 2>/dev/null'
-  for c in reviewed create block unblock body check tier sub-issue milestone-create milestone-close; do
+  for c in answered reviewed create block unblock body check tier sub-issue milestone-create milestone-close; do
     check "ticket.sh usage lists $c" bash -c "scripts/ticket.sh help | grep -qE '^  $c '"
   done
   # create validates before it calls gh, so these refusals need no network.
@@ -144,6 +144,27 @@ STUB
   rm "$stub/calls"
   PATH="$stub:$PATH" scripts/ticket.sh unready 4 || true
   check "ticket.sh unready sets Backlog" diff "$stub/calls" <(echo 'status issue=I4 status=Backlog')
+  rm "$stub/calls"
+  echo 'Use CSV.' >"$stub/answer"
+  PATH="$stub:$PATH" scripts/ticket.sh answered 5 "$stub/answer" || true
+  PATH="$stub:$PATH" scripts/ticket.sh answered 6 || true
+  check "ticket.sh answered comments the answer, then removes needs:owner" diff "$stub/calls" <(printf 'issue comment 5 --body-file %s\nissue edit 5 --remove-label needs:owner\nissue edit 6 --remove-label needs:owner\n' "$stub/answer")
+  cat >"$stub/gh" <<'STUB'
+#!/usr/bin/env bash
+cat <<'JSON'
+{"data": {"repository": {"pullRequest": {
+  "reviews": {"nodes": [{"state": "CHANGES_REQUESTED", "body": "Two things.", "author": {"login": "own"}, "authorAssociation": "OWNER"}]},
+  "reviewThreads": {"nodes": [
+    {"isResolved": false, "isOutdated": false, "path": "src/a.py", "line": 7, "comments": {"nodes": [{"body": "Rename this.", "author": {"login": "own"}, "authorAssociation": "OWNER"}]}},
+    {"isResolved": true, "isOutdated": false, "path": "src/b.py", "line": 1, "comments": {"nodes": [{"body": "Settled.", "author": {"login": "own"}, "authorAssociation": "OWNER"}]}}]},
+  "comments": {"nodes": [{"body": "Hi.", "author": null, "authorAssociation": "NONE"}]}}}}}
+JSON
+STUB
+  check "pr-comments.sh prints unresolved threads and authors" diff <(PATH="$stub:$PATH" scripts/pr-comments.sh 9) <(printf '%s\n' \
+    '## Reviews' '- own (OWNER), CHANGES_REQUESTED: Two things.' '' \
+    '## Unresolved threads' '- src/a.py:7' '  - own (OWNER): Rename this.' '' \
+    '## Comments' '- ghost (NONE): Hi.')
+  check "pr-comments.sh rejects a bad number" bash -c '! PATH="$1:$PATH" scripts/pr-comments.sh x 2>/dev/null' _ "$stub"
   rm -rf "$stub"
   check "ticket.sh rejects bad milestone" bash -c '! scripts/ticket.sh pr-milestone 1 "not a dest" 2>/dev/null'
 }
@@ -217,6 +238,8 @@ check_settings() {
   check "settings: ticket.sh claim allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh claim:*)")' .claude/settings.json
   check "settings: ticket.sh tier allowed" jq -e '.permissions.allow | index("Bash(scripts/ticket.sh tier:*)")' .claude/settings.json
   check "settings: ticket.sh body asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh body:*)")' .claude/settings.json
+  check "settings: ticket.sh answered asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh answered:*)")' .claude/settings.json
+  check "settings: pr-comments.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/pr-comments.sh:*)")' .claude/settings.json
   check "settings: ticket.sh milestone-close asks" jq -e '.permissions.ask | index("Bash(scripts/ticket.sh milestone-close:*)")' .claude/settings.json
   for c in create block unblock check sub-issue milestone-create; do
     check "settings: ticket.sh $c allowed" jq -e --arg r "Bash(scripts/ticket.sh $c:*)" '.permissions.allow | index($r)' .claude/settings.json

@@ -3,7 +3,7 @@
 ## Rules
 
 - Do not edit files, commit, push, or comment on GitHub. Your output is the report. Only `{{ check_command }}` may change files, as described below.
-- Read `CLAUDE.md`, the ticket (`gh issue view <nn>`), and its ADRs first. Read the diff with `git diff <base>...<branch>`.
+- Read `CLAUDE.md`, the ticket (`gh issue view <nn>`, then its comments with `gh issue view <nn> --comments`, which prints only those), and its ADRs first. Read the diff with `git diff <base>...<branch>`.
 - Check each "Done when" item directly. Run the tests and the commands the item describes. Do not trust the implementer's report or the test names.
 - Run `{{ check_command }}` on the branch, with `git status --porcelain` before and after it. A file that the check changed is a finding: the implementer committed work that was not formatted. Leave the change in the working tree for the fix, and do not commit or revert it.
 - Check that the diff stays within the ticket and follows its ADRs, and that commits carry the right `Refs`/`Closes` lines.

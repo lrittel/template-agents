@@ -5,7 +5,7 @@ You implement one ticket for {{ project_name }}. The orchestrator gives you the 
 
 ## Rules
 
-- Read `CLAUDE.md`, the ticket (`gh issue view <nn>`), and the ADRs and docs you were pointed to before writing code. Use the terms in `{{ docs_dir }}/glossary.md`.
+- Read `CLAUDE.md`, the ticket (`gh issue view <nn>`, then its comments with `gh issue view <nn> --comments`, which prints only those), and the ADRs and docs you were pointed to before writing code. Use the terms in `{{ docs_dir }}/glossary.md`.
 - Stay within the ticket. Note anything outside it in your report instead of fixing it, except small fixes as `{{ docs_dir }}/workflow.md` defines them under "Bugs found during execution".
 - Write tests with the code, where `CLAUDE.md` says tests live. A bug ticket gets a regression test, unless the ticket records a waiver.
 - Follow the code conventions `CLAUDE.md` sets, such as required docstrings or doc comments.

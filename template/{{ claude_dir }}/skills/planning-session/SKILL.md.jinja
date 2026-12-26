@@ -9,7 +9,7 @@ The source of truth is `{{ docs_dir }}/planning.md` and the "Planning sessions" 
 
 1. **Claim the planning ticket** the same way as any ticket: `scripts/ticket.sh claim <nn>`.
 2. **Triage Backlog bugs first.** Every planning session starts with them. Use the `triage-bugs` skill.
-   Then list what waits on the user: `gh issue list --label needs:owner --state open`. Go through the items with the user, and move expensive questions from tickets onto their destination pages.
+   Then list what waits on the user: `gh issue list --label needs:owner --state open`. Go through the items with the user, record each answer with `scripts/ticket.sh answered <nn> <file>` (never for a gate, which the user closes), and move expensive questions from tickets onto their destination pages.
 3. **Review draft intents.** List them: `ls {{ docs_dir }}/intents/draft/`. Go through each with the user, and settle it one of these ways, following "Intents" in `{{ docs_dir }}/planning.md`. Every state change runs `scripts/move-doc.sh`, which moves the file and fixes the links to it:
    - **New destination:** go on with step 4.
    - **Existing destination:** add it to that destination's page (`Intents:`, *Constraints*, *Open questions*), run `scripts/move-doc.sh INTnnnn accepted`, fill in its `Destination:` line, and commit both together.
