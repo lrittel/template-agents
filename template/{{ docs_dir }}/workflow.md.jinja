@@ -135,6 +135,7 @@ A session that runs agents is the orchestrator. Its context has to last for a wh
 - Agents start with no context. Each delegation gives the issue number, the branch and its base, the ADRs and doc sections to read (by heading), the "Done when" checklist, and any constraints. It points to documents instead of pasting them.
 - Agents report in a fixed shape with a length cap: about 30 lines for implementers and `scout`, and about 40 for reviewers. The details belong in commits, PR descriptions, and issue comments, not in the report.
 - Agents run one at a time.
+- Agents report friction with the workflow itself, and the orchestrator files it on template-agents with the `report-template-issue` skill. This needs no approval. The template's tracker may be public, so these issues leave out anything specific to {{ project_name }}.
 
 ### Tiers
 

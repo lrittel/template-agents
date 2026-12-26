@@ -29,14 +29,14 @@ check_layout() {
   for f in \
     .claude/agents/{junior,senior}-{implementer,reviewer}.md \
     .claude/agents/scout.md \
-    .claude/skills/{orchestrate,execute-ticket,submit-ticket,restack-stack,wrap-up,triage-bugs,record-decision,planning-session,capture-intent,update-template}/SKILL.md \
+    .claude/skills/{orchestrate,execute-ticket,submit-ticket,restack-stack,wrap-up,triage-bugs,record-decision,planning-session,capture-intent,update-template,report-template-issue}/SKILL.md \
     .claude/rules/agent-workflow.md \
     .claude/settings.json \
     .github/ISSUE_TEMPLATE/{task,bug,planning}.md \
     .github/ISSUE_TEMPLATE/config.yml \
     .github/pull_request_template.md \
     scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/pr-comments.sh \
-    scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore,template-changes.sh} \
+    scripts/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore,template-changes.sh,template-issue.sh} \
     "$docs"/{workflow,planning,orchestrate,glossary}.md \
     "$docs"/{decisions,destinations,intents}/README.md \
     "$docs"/decisions/{proposed,accepted,superseded,rejected}/README.md \
@@ -46,7 +46,7 @@ check_layout() {
     .copier-answers.agents.yml; do
     check "exists: $f" test -f "$f"
   done
-  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/pr-comments.sh scripts/move-doc.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh scripts/agents-workflow/template-changes.sh; do
+  for f in scripts/ticket.sh scripts/ticket-graph.sh scripts/milestones.sh scripts/pr-comments.sh scripts/move-doc.sh scripts/agents-workflow/install.sh scripts/agents-workflow/setup-github-labels.sh scripts/agents-workflow/template-changes.sh scripts/agents-workflow/template-issue.sh; do
     check "executable: $f" test -x "$f"
   done
 }
@@ -334,6 +334,9 @@ check_settings() {
   check "settings: milestones.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/milestones.sh)")' .claude/settings.json
   check "settings: move-doc.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/move-doc.sh:*)")' .claude/settings.json
   check "settings: template-changes.sh allowed" jq -e '.permissions.allow | index("Bash(scripts/agents-workflow/template-changes.sh)")' .claude/settings.json
+  for c in "list" "create bug T f" "comment 3 f"; do
+    check "settings: template-issue.sh allowed: $c" rule_matches allow "scripts/agents-workflow/template-issue.sh $c"
+  done
   check "settings: raw gh issue edit denied" jq -e '.permissions.deny | index("Bash(gh issue edit:*)")' .claude/settings.json
   check "settings: gh pr merge denied" jq -e '.permissions.deny | index("Bash(gh pr merge:*)")' .claude/settings.json
   check "settings: no duplicate allow rules" jq -e '(.permissions.allow | length) == (.permissions.allow | unique | length)' .claude/settings.json
@@ -447,6 +450,56 @@ on two lines.' -m 'Co-Authored-By: Fixture <f@example.com>'
   out=$("$p/scripts/agents-workflow/template-changes.sh" 2>&1) || true
   check "template-changes: reads _commit and _src_path from the answers file" grep -q "^From:   $c1 " <<<"$out"
   rm -rf "$t" "$p"
+}
+
+# template-issue.sh against a stub gh and a fixture answers file: it files on the
+# template's repository, and refuses text that identifies the project.
+check_template_issue() {
+  local p src script
+  p=$(mktemp -d)
+  script=$p/scripts/agents-workflow/template-issue.sh
+  mkdir -p "$p/scripts/agents-workflow" "$p/bin"
+  cp scripts/agents-workflow/template-issue.sh "$script"
+  cat >"$p/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"${0%/*}/calls"
+[[ "$*" != *"--body-file -"* ]] || cat >"${0%/*}/body"
+STUB
+  chmod +x "$p/bin/gh"
+  fixture() { printf "_commit: abc1234\n_src_path: %s\ngithub_repo: acme/rocket-app\nproject_name: '%s'\n" "$1" "$2" >"$p/.copier-answers.agents.yml"; }
+  issue() { PATH="$p/bin:$PATH" "$script" "$@" 2>/dev/null; }
+  refused() { ! issue "$@" && [[ ! -e $p/bin/calls ]]; }
+
+  echo 'The skill names a missing flag.' >"$p/ok"
+  for src in gh:o/t https://github.com/o/t.git git+https://github.com/o/t git@github.com:o/t.git; do
+    fixture "$src" Rocket
+    rm -f "$p/bin/calls"
+    issue create bug 'A title' "$p/ok" || true
+    check "template-issue: files on the template from $src" diff "$p/bin/calls" <(echo 'issue create --repo o/t --title A title --label bug --body-file -')
+  done
+  check "template-issue: adds the revision" grep -q 'template revision `abc1234`' "$p/bin/body"
+  rm "$p/bin/calls"
+  issue comment 7 "$p/ok" || true
+  check "template-issue: comments on the template" diff "$p/bin/calls" <(echo 'issue comment 7 --repo o/t --body-file -')
+  rm "$p/bin/calls"
+
+  echo 'Seen in rocket.' >"$p/name"
+  echo 'See acme/rocket-app#3.' >"$p/repo"
+  echo 'Fails in /home/someone/x.' >"$p/home"
+  : >"$p/empty"
+  for f in name repo home empty missing; do
+    check "template-issue: create refuses a body: $f" refused create bug T "$p/$f"
+    check "template-issue: comment refuses a body: $f" refused comment 7 "$p/$f"
+  done
+  check "template-issue: refuses the project in the title" refused create bug 'Rocket fails' "$p/ok"
+  check "template-issue: refuses an unknown kind" refused create task T "$p/ok"
+  check "template-issue: refuses a bad number" refused comment x "$p/ok"
+  fixture /some/checkout Rocket
+  check "template-issue: refuses a template that is not on GitHub" refused create bug T "$p/ok"
+  fixture gh:o/template-agents agents
+  echo 'template-agents ships a wrong rule.' >"$p/own"
+  check "template-issue: the template's own name is fine" issue create bug T "$p/own"
+  rm -rf "$p"
 }
 
 # Every relative Markdown link in the docs and rules points at a file.

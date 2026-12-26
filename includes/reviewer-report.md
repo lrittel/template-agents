@@ -9,3 +9,4 @@
   - {{ tier_verdict }}
 - Per "Done when" item: pass, fail, or blocked, how you checked it, and the evidence.
 - Each failure as a finding: what you expected, what happened, how to reproduce it.
+- Workflow friction, if any: a rule, permission, script, or instruction of the agent workflow that was wrong, unclear, or in the way, with the exact command or file.

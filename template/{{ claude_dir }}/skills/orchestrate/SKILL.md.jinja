@@ -7,7 +7,7 @@ description: The user's main entry point to {{ project_name }}'s agentic workflo
 
 The top-level loop of "Planning sessions", "Execution sessions" and "Orchestrating" in `{{ docs_dir }}/workflow.md`. Read that and `{{ docs_dir }}/planning.md` first. The reasons are there. This skill sequences the other skills and agents, and adds no rules of its own.
 
-Invoke the other skills through the Skill tool when a step names them: `planning-session`, `execute-ticket`, `submit-ticket`, `triage-bugs`, `record-decision` and `restack-stack`. `submit-ticket` still needs the user's go-ahead from step 6 first.
+Invoke the other skills through the Skill tool when a step names them: `planning-session`, `execute-ticket`, `submit-ticket`, `triage-bugs`, `record-decision`, `restack-stack` and `report-template-issue`. `submit-ticket` still needs the user's go-ahead from step 6 first.
 
 Stay the orchestrator. Do not write or edit code or tests. Delegate with the briefs that "Orchestrating" describes, and keep your context small.
 
@@ -89,6 +89,7 @@ When no eligible ticket is left, print a summary table, one row per stack, inclu
 Under the table, report:
 
 - **Destinations ready for review:** any open milestone whose tickets are all closed except its final gate. Report only. Do not start the review.
+- **Template issues filed** during the run, by URL.
 - **Planning work due,** as in step 2. Offer it as step 2 describes, after the submit question below.
 
 Then ask the user which stacks to submit, in one question. For each one they pick, follow `submit-ticket`. Never submit a stack they did not pick, and confirm before any force-push.

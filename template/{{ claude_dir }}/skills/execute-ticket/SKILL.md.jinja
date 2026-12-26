@@ -37,6 +37,10 @@ Run the tickets one at a time, in the order given. Each branch stacks on the pre
    - For every "comment ..., add `needs:owner`" above, write the comment to a file under `$TMPDIR`, then run `scripts/ticket.sh needs-owner <nn> <file>`, which does both.
 6. **Stop before pushing.** Report the branch, the commits, the verdict, and the decisions taken, and wait for the user to ask for a submit.
 
+## Workflow friction
+
+When an agent's report lists workflow friction, or you met some yourself, file it with `report-template-issue` once the ticket has its verdict or has stopped. Add the URLs to the report.
+
 ## Escalating a ticket
 
 - **Record** every escalation on the issue, so planning sessions can calibrate tiers: `scripts/ticket.sh escalate <nn> <agent> "<the question or blocker, in one or two sentences>"`.
