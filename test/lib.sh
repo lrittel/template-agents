@@ -198,6 +198,19 @@ STUB
   rm -rf "$t"
 }
 
+# Whether a Bash rule in .claude/settings.json's list $1 (allow, ask, deny)
+# matches command $2. Approximates Claude Code: `*` matches anything, and a
+# trailing `:*` is a prefix match.
+rule_matches() {
+  local rule
+  while IFS= read -r rule; do
+    # shellcheck disable=SC2053 # The rule is a pattern on purpose.
+    [[ $2 == ${rule/%:\*/*} ]] && return 0
+  done < <(jq -r --arg l "$1" '.permissions[$l][] | select(startswith("Bash(")) | .[5:-1]' .claude/settings.json)
+  return 1
+}
+export -f rule_matches
+
 # The settings fragment is merged in, and a second install run changes nothing.
 check_settings() {
   check "settings.json is valid JSON" jq -e . .claude/settings.json
@@ -209,7 +222,25 @@ check_settings() {
     check "settings: ticket.sh $c allowed" jq -e --arg r "Bash(scripts/ticket.sh $c:*)" '.permissions.allow | index($r)' .claude/settings.json
   done
   check "settings: raw gh issue create denied" jq -e '.permissions.deny | index("Bash(gh issue create:*)")' .claude/settings.json
-  check "settings: MCP issue status denied" jq -e '.permissions.deny | index("mcp__github__update_issue_status")' .claude/settings.json
+  for c in issue_write sub_issue_write add_issue_comment update_issue_comment update_issue_status update_pull_request merge_pull_request; do
+    check "settings: MCP $c denied" jq -e --arg r "mcp__github__$c" '.permissions.deny | index($r)' .claude/settings.json
+  done
+  # Flags can stand anywhere in a command, so the push rules must not depend on
+  # their position. `git push origin :<branch>` deletes too, but a rule ending in
+  # `:*` is a prefix match that would deny every push, so its rule needs the `-`
+  # that every ticket branch has.
+  for c in "git push --force" "git push origin 1-x --force" "git push -u origin 1-x --force-with-lease" \
+    "git push -f" "git push origin 1-x -f" "git push origin +1-x" \
+    "gs branch submit --branch 1-x --no-web --force" "gs stack submit --force"; do
+    check "settings: asks for: $c" rule_matches ask "$c"
+  done
+  for c in "git push --delete origin 1-x" "git push origin 1-x --delete" "git push -d origin 1-x" \
+    "git push origin -d 1-x" "git push origin :1-x"; do
+    check "settings: denies: $c" rule_matches deny "$c"
+  done
+  for c in "git push -u origin 1-fix-delete-flag" "git push origin 1-x:1-x" "gs branch submit --branch 1-force-x --no-web"; do
+    check "settings: leaves alone: $c" bash -c '! rule_matches ask "$1" && ! rule_matches deny "$1"' _ "$c"
+  done
   check "settings: raw gh api not allowed" jq -e '(.permissions.allow | map(startswith("Bash(gh api")) | any) | not' .claude/settings.json
   for r in "git status --short --branch" "git branch --no-merged:*" "git branch --merged:*"; do
     check "settings: $r allowed" jq -e --arg r "Bash($r)" '.permissions.allow | index($r)' .claude/settings.json
