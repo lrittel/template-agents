@@ -45,5 +45,6 @@ rejects() {
 }
 check "project_name with a space rejected" rejects project_name 'my project'
 check "project_name starting with a digit rejected" rejects project_name 1abc
+check "empty docs_dir rejected" rejects docs_dir ''
 
 finish
