@@ -91,28 +91,15 @@ A planning session is you and an agent working out scope. It decides which inten
 
 ## Execution sessions
 
-An execution session takes Ready tickets and turns them into PRs.
+An execution session takes Ready tickets and turns them into PRs. This section says what to expect. The steps the agents follow are in the skills it links, and the rules every session needs are in [the rules file]({{ root }}.claude/rules/agent-workflow.md).
 
-- **Entry point.** The `orchestrate` skill runs the whole loop: it surveys the tracker, groups the eligible tickets into stacks (tickets linked by blocked-by links share a stack, ordered bottom-up), works the stacks one at a time, and ends with a summary. It asks you nothing until that summary, so it can run in the background. `orchestrate plan` only prints the stacks. `/wrap-up` ends a run after the current ticket, and `/wrap-up now` stops as soon as the running agent returns. See [Orchestrate](orchestrate.md).
-- **Resume from the tracker.** A session starts by having `scout` survey the state: open issues assigned to it, issues with `needs:owner`, open PRs and their bases, and the branch stack. It continues with the first unfinished ticket, rather than relying on what an earlier session remembered.
-- **Claim first.** Before any work, the agent assigns itself to the ticket with `.claude/agents-workflow/ticket.sh claim <nn>`. The command also sets the status to In progress.
-- **Tracker writes go through `.claude/agents-workflow/ticket.sh`.** Agents change labels, assignees, comments, and PR fields with its subcommands rather than raw `gh` calls, so each step can be allowed or confirmed on its own in the Claude Code permission rules. Raw `gh issue create/edit/close/comment` and `gh pr edit` are denied, and so are the GitHub MCP server's tools for the same writes, so neither can bypass those rules. Run the script without arguments for the list.
-  - `create <kind> <title> <file> [--tier ...] [--milestone ...] [--blocked-by <nn>] [--parent <nn>] [--needs-owner]` files a ticket and prints its URL. A task needs a tier, unless it is a gate (`--needs-owner`); a planning ticket and a gate take none. The ticket starts in Backlog: approval stays with `ready`.
-  - `block`, `unblock` and `sub-issue` take issue numbers and look up the IDs the API needs.
-  - `body <nn> <file>` replaces an issue body, so it overwrites: read the current body first (`gh issue view <nn> --json body`) and write back the full new text. It asks for the user's approval, because it rewrites text the owner wrote. `check <nn> <item text>...` ticks "Done when" items and changes nothing else, so prefer it for that. It takes several items in one call, and ticks none if one of them doesn't match exactly one line.
-  - `tier <nn> junior|senior` sets the tier label, including the first one on an untiered ticket.
-  - `kind <nn> task|bug|planning` sets the kind label, for an issue that predates the workflow or was filed as the wrong kind.
-  - `milestone-create` and `milestone-close` manage destination milestones; closing asks for the user's approval.
-- **Tracker reads have three routes.** `.claude/agents-workflow/ticket-graph.sh` prints the graph of open tickets, without bodies or comments. `.claude/agents-workflow/ticket-show.sh <nn>` prints one issue in full, open or closed: fields, links, body, and comments. `gh issue list --state all --search "<text>"` finds issues by text, including closed ones, so use it to check for duplicates before filing.
-- **One ticket, one PR.** An execution session acts as an orchestrator, even for one ticket, so each ticket runs on its tier's model. It runs one implementer per ticket, picked by the ticket's [tier](#tiers), sequentially, because each PR is stacked on the one before. Each implementer handles exactly one ticket.
-- **Reviewed before it is submitted.** When the implementer is done, the reviewer of the ticket's tier checks each "Done when" item itself and runs `{{ check_command }}`. Its verdict is pass, fail, or blocked-env. A fail goes to `senior-implementer` with the findings, and then to review again. After two fail verdicts on the same ticket, the session stops, comments the findings on the issue, and adds `needs:owner`. A blocked-env verdict means the environment prevented a check: it doesn't count as a fail, and the session stops with the exact fix, also under `needs:owner`. A junior reviewer can also report escalate (see [Tiers](#tiers)). A senior reviewer can also report needs-owner: the diff takes a design choice that is expensive to change and has more than one reasonable answer. The session then comments the question, the options, and a recommended answer on the issue, adds `needs:owner`, and stops. It doesn't count as a fail. Only a ticket that passed review is submitted, and its PR description records the verdict. A pass is also recorded on the issue with `.claude/agents-workflow/ticket.sh reviewed <nn> <branch> <file>`, as a comment that names the reviewed commit. `.claude/agents-workflow/ticket-graph.sh` reports the ticket as finished while its branch sits at that commit, or while a non-draft PR completes it, so a later session submits it instead of working it again.
-- **Ambiguity is sorted by cost.** When the ticket and its ADRs leave a choice open, and a wrong guess is cheap to change later, the implementer takes the most reasonable reading and continues. It lists the choice in its report, and the PR lists it under *Decisions taken*, where your review sees it. When a wrong guess is expensive, the session stops: it comments the question and a recommended answer on the issue and adds `needs:owner`, and the next planning session puts it on the destination page as an open question. A junior implementer escalates design choices to the senior tier instead (see [Tiers](#tiers)).
-- **Commits and PRs link the issue.** A ticket can be split across several PRs. Use `Closes #nn` only when the PR completes the ticket: its last commit carries `Closes #nn`, and its PR description has a `Closes #nn` line, so the issue closes when that PR lands. Otherwise, use `Refs #nn` on every commit and in the PR description, so the PR is linked to the issue without closing it. A small fix with no issue has no lines.
-- **PRs take the milestone.** A PR is assigned the milestone of the issue it links, so it appears under the same destination. Set it when the PR is opened, with `.claude/agents-workflow/ticket.sh pr-milestone <pr>`, which finds the milestone through the ticket number in the branch name.
-- **Stacking locally uses git-spice.** Each ticket gets its own branch with `gs branch create`, committed with `gs commit create`. Name a branch `<nn>-<slug>`: the issue number, then a short kebab-case slug of the title, such as `42-parse-config-file`. Tools match a branch to its ticket by the number. The stack is inspected with `gs log short -a`. Whether git-spice tracks the repository is checked with `git rev-parse --verify --quiet refs/spice/data`, because any `gs` command initialises it. If the repository does not track branches with git-spice yet, use plain git, and ask before running `gs repo init`.
-- **Stacking with plain git.** Claude Code web sessions do not have git-spice. Each ticket branch starts from the previous one: `git switch -c <branch> <previous-branch>`, then commit with `git commit`.
-- **Submitting needs your go-ahead.** `gs branch submit` pushes and opens a PR. With plain git, `git push -u origin <branch>` and `gh pr create --base <previous-branch> --head <branch>` do the same. Run them when you ask, one branch at a time: parallel pushes race on `.git/config.lock`.
-- **Restacking.** After a lower branch changes, rebase each branch above it in order. `gs upstack restack` does this, or `git rebase --update-refs <changed-branch> <top-branch>` with plain git. When the bottom PR merges, update `{{ trunk_branch }}`, retarget the next PR to it with `.claude/agents-workflow/ticket.sh pr-base <number> {{ trunk_branch }}`, and move the rest of the stack onto it without the merged commits: `gs upstack onto {{ trunk_branch }}`, or `git rebase --update-refs --onto {{ trunk_branch }} <merged-branch> <top-branch>`. A restack changes commits, so the `restack-stack` skill also renews the review records, or reviews again after a conflict.
+- **Entry point.** [`orchestrate`]({{ root }}.claude/skills/orchestrate/SKILL.md) surveys the tracker, groups the eligible tickets into stacks, works them one at a time, and ends with a summary. It asks you nothing until that summary, so it can run in the background. See [Orchestrate](orchestrate.md).
+- **One ticket, one PR.** [`execute-ticket`]({{ root }}.claude/skills/execute-ticket/SKILL.md) claims the ticket, creates its branch, and runs one implementer and one reviewer of the ticket's [tier](#tiers). Each PR stacks on the one before.
+- **Reviewed before it is submitted.** The reviewer checks each "Done when" item itself and runs `{{ check_command }}`. A failed review goes back for a fix. A ticket that fails twice, hits a blocked environment, or needs an expensive design choice stops with `needs:owner`. Only a passed ticket is submitted, and its PR records the verdict.
+- **Ambiguity is sorted by cost.** A choice that is cheap to change later is taken and listed in the PR under *Decisions taken*, where your review sees it. An expensive one stops the ticket with a question and a recommended answer, which the next planning session puts on the destination page.
+- **Tracker writes go through `.claude/agents-workflow/ticket.sh`**, so each step can be allowed or confirmed on its own in the permission rules. Run the script without arguments for its commands.
+- **Submitting needs your go-ahead.** [`submit-ticket`]({{ root }}.claude/skills/submit-ticket/SKILL.md) pushes and opens the PRs.
+- **Restacking.** When a lower branch changes, or the bottom PR merges, [`restack-stack`]({{ root }}.claude/skills/restack-stack/SKILL.md) moves the branches above.
 - **Done is automatic.** The `Closes #nn` line closes the issue when its PR lands, and a closed issue is Done.
 
 ## Agents
@@ -129,16 +116,6 @@ Execution sessions hand the hands-on work to agents defined in `.claude/agents/`
 
 The reviewer is never the same agent run as the implementer. It checks the work and reports a verdict, but it does not fix anything.
 
-### Orchestrating
-
-A session that runs agents is the orchestrator. Its context has to last for a whole stack of tickets, so it stays small:
-
-- The orchestrator does not write or edit code or tests itself. It plans, delegates, and keeps the tracker up to date.
-- Agents start with no context. Each delegation gives the issue number, the branch and its base, the ADRs and doc sections to read (by heading), the "Done when" checklist, and any constraints. It points to documents instead of pasting them.
-- Agents report in a fixed shape with a length cap: about 30 lines for implementers and `scout`, and about 40 for reviewers. The details belong in commits, PR descriptions, and issue comments, not in the report.
-- Agents run one at a time.
-- Agents report friction with the workflow itself, and the orchestrator files it on template-agents with the `report-template-issue` skill. This needs no approval. The template's tracker may be public, so these issues leave out anything specific to {{ project_name }}.
-
 ### Tiers
 
 Opus costs more tokens than Sonnet, so a ticket uses Opus only when it needs design judgment. The tier is a label, set in the planning session that makes the ticket Ready:
@@ -148,20 +125,7 @@ Opus costs more tokens than Sonnet, so a ticket uses Opus only when it needs des
 
 When in doubt, choose junior. A ticket whose only open part is one design choice is junior too: the planning session settles the choice, as an ADR or as a decision in the ticket.
 
-A junior implementer that meets a design choice no ADR settles stops and reports **escalate** before committing to it. A senior implementer then picks up the same branch, keeping the junior's commits and starting from its uncommitted work, guided by the junior's report. A junior implementer that reports **blocked** goes the same way: the ticket reaches `needs:owner` only when the senior implementer is blocked too.
-
-The senior implementer settles the question first, then does one of two things:
-
-- **Hands back.** If the rest of the ticket needs no further design judgment, it commits the decision as code (the interface, types, or signatures it implies, and a test that pins them down) and reports **settled**. A junior implementer finishes the ticket on top of it, and treats the decision like an ADR. The ticket stays `tier:junior`, and the junior reviewer checks that the rest follows the decision. The PR lists the decision under *Decisions taken*, with its commit, where your review sees it.
-- **Takes over.** If the rest needs design judgment too, it finishes the ticket, which moves to `tier:senior`.
-
-A `tier:senior` ticket can be handed off the same way. The senior implementer makes the ticket's design choices early and commits them as code. When the rest is routine, pinned down by tests, and large enough to be worth a fresh agent run, it reports **settled**, and a junior implementer finishes the ticket. The ticket keeps `tier:senior`, so a senior reviewer reviews all of it, including the junior's part. Otherwise the senior implementer finishes the ticket itself.
-
-A ticket is handed off at most once. An escalation after a hand-off goes to a senior implementer that takes over. Opus works only on the decisions, unless the ticket turns out to need judgment throughout.
-
-A junior reviewer that finds an expensive design choice no ADR settles reports **escalate** instead of judging it. The ticket moves to `tier:senior`, and a senior reviewer reviews it again. This doesn't count as a fail.
-
-Every escalation leaves a comment on the issue that starts with "Escalated to tier:senior" and names the reason, even when the ticket is handed back. Planning sessions read these comments when they set tiers.
+A ticket can move between tiers while it is executed: a junior agent that meets an unsettled design choice escalates it, and a senior implementer either settles it and hands the rest back, or takes the ticket over. [`execute-ticket`]({{ root }}.claude/skills/execute-ticket/SKILL.md) has the steps. Every escalation leaves a comment on the issue that starts with "Escalated to tier:senior" and names the reason. Planning sessions read these comments when they set tiers.
 
 Planning tickets have no tier. They run in a planning session, on the session's model.
 

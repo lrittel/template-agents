@@ -5,11 +5,9 @@ description: Restack a {{ project_name }} stack of ticket branches after a lower
 
 # Restack a stack
 
-The source of truth is the "Execution sessions" section of `{{ docs_dir }}/workflow.md`, under "Restacking".
-
 ## Before rewriting history
 
-Restacking rewrites history, like `git rebase`. Check whether git-spice tracks the repository (`git rev-parse --verify --quiet refs/spice/data` exits 0), then inspect the stack with `gs log short -a`, or `git log` without git-spice. If any branch above the one that changed is already submitted, confirm with the user before restacking. The next submit will need a force-push.
+Restacking rewrites history, like `git rebase`. Check whether git-spice tracks the repository (see "Git" in the rules file), then inspect the stack with `gs log short -a`, or `git log` without git-spice. If any branch above the one that changed is already submitted, confirm with the user before restacking. The next submit will need a force-push.
 
 The working tree must be clean. Note which branches the ticket graph reports as `reviewed` (`.claude/agents-workflow/ticket-graph.sh`): restacking changes their commits, so their records need renewing afterwards.
 

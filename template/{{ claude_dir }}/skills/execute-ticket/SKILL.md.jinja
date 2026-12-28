@@ -5,7 +5,7 @@ description: Execute one Ready {{ project_name }} ticket as one PR. Claims the t
 
 # Execute a ticket
 
-A checklist for "Execution sessions" and "Agents" in `{{ docs_dir }}/workflow.md`. The reasons are there. This skill does not push or open PRs. Use `submit-ticket` for that, and only when the user asks.
+This skill does not push or open PRs. Use `submit-ticket` for that, and only when the user asks.
 
 ## Called by `orchestrate`
 
@@ -21,9 +21,9 @@ Run the tickets one at a time, in the order given. Each branch stacks on the pre
 
 1. **Read** the ticket and its comments with `.claude/agents-workflow/ticket-show.sh <nn>`. Stop if it carries `needs:owner`, or if it is not Ready as "Tasks" in `{{ docs_dir }}/workflow.md` defines it. Report which condition fails.
 2. **Claim** it: `.claude/agents-workflow/ticket.sh claim <nn>`.
-3. **Branch.** Name it `<nn>-<slug>`, as "Execution sessions" in `{{ docs_dir }}/workflow.md` describes. Stack it on the previous ticket's branch, or on `{{ trunk_branch }}`. When `orchestrate` didn't call you, update `{{ trunk_branch }}` before branching from it: `git switch {{ trunk_branch }}`, then `git pull --ff-only origin {{ trunk_branch }}`. If the pull fails, use the local trunk and say so in the report. If git-spice tracks the repository (`git rev-parse --verify --quiet refs/spice/data` exits 0), switch to the base and run `gs branch create <nn>-<slug>`. Otherwise run `git switch -c <nn>-<slug> <base>`.
+3. **Branch.** Name it `<nn>-<slug>`: the issue number, then a short kebab-case slug of the title, such as `42-parse-config-file`. Tools match a branch to its ticket by the number. Stack it on the previous ticket's branch, or on `{{ trunk_branch }}`. When `orchestrate` didn't call you, update `{{ trunk_branch }}` before branching from it: `git switch {{ trunk_branch }}`, then `git pull --ff-only origin {{ trunk_branch }}`. If the pull fails, use the local trunk and say so in the report. If git-spice tracks the repository (see "Git" in the rules file), switch to the base and run `gs branch create <nn>-<slug>`. Otherwise run `git switch -c <nn>-<slug> <base>`.
    If the branch already exists, switch to it and continue. Uncommitted changes on it are an interrupted implementer's work (for example, a usage limit). Keep them, tell the implementer to start from them, and never stash or reset.
-4. **Implement.** Run `junior-implementer` for `tier:junior`, `senior-implementer` for `tier:senior`, as "Orchestrating" describes. Do not write code yourself. Tell the implementer whether the branch completes the ticket (`Closes #nn`) or not (`Refs #nn` only).
+4. **Implement.** Run `junior-implementer` for `tier:junior`, `senior-implementer` for `tier:senior`, briefed as "Briefs" describes. Do not write code yourself. Tell the implementer whether the branch completes the ticket (`Closes #nn`) or not (`Refs #nn` only).
    - **escalate**, or **blocked** from `junior-implementer`: on a `tier:junior` ticket, record the escalation (below). Then run `senior-implementer` on the same branch with the junior's report. If a senior implementer handed the ticket off before, tell it to take over.
    - **settled** from `senior-implementer`: run `junior-implementer` on the same branch with the senior's report. The ticket keeps its tier. Remember the decisions for step 5.
    - **done** from `senior-implementer` after an escalation of a `tier:junior` ticket: relabel the ticket (below).
@@ -36,6 +36,10 @@ Run the tickets one at a time, in the order given. Each branch stacks on the pre
    - **needs-owner** from `senior-reviewer`: comment the question, the options, and the recommended answer on the issue, add `needs:owner`, and stop. It doesn't count as a fail.
    - For every "comment ..., add `needs:owner`" above, write the comment to a file under `$TMPDIR`, then run `.claude/agents-workflow/ticket.sh needs-owner <nn> <file>`, which does both.
 6. **Stop before pushing.** Report the branch, the commits, the verdict, and the decisions taken, and wait for the user to ask for a submit.
+
+## Briefs
+
+Agents start with no context. Give each one the issue number, the branch and its base, the ADRs and doc sections to read (by heading), the "Done when" checklist, and any constraints. Point to documents instead of pasting them. Run one agent at a time.
 
 ## Workflow friction
 
