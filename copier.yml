@@ -74,7 +74,7 @@ docs_dir:
   type: str
   help: >-
     Where do the planning docs (workflow, destinations, decisions, glossary)
-    live? Inside `docs/`, mkdocs renders them too.
+    live?
   default: docs/project
   validator: >-
     {% if not docs_dir.strip() or docs_dir.startswith('/') or docs_dir.endswith('/') or '..' in docs_dir %}Use a relative path without leading or trailing slash.{% elif "'" in docs_dir %}The path must not contain a single quote.{% endif %}
