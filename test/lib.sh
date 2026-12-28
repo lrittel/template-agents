@@ -522,6 +522,7 @@ STUB
   chmod +x "$p/bin/gh"
   fixture() { printf "_commit: abc1234\n_src_path: %s\ngithub_repo: acme/rocket-app\nproject_name: '%s'\n" "$1" "$2" >"$p/.copier-answers.agents.yml"; }
   issue() { PATH="$p/bin:$PATH" "$script" "$@" 2>/dev/null; }
+  # shellcheck disable=SC2329 # `check` calls it.
   refused() { ! issue "$@" && [[ ! -e $p/bin/calls ]]; }
 
   echo 'The skill names a missing flag.' >"$p/ok"

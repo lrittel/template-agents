@@ -14,6 +14,8 @@ A copier template that adds an agent-based workflow for Claude Code (orchestrato
 
 - `just run-tests` generates every test project and runs its checks. `TEMPLATE_PYTHON=../template-python just run-tests` layers onto a local template-python checkout instead of GitHub; its committed `main` is used, not its working tree.
 - `just clean-test-projects` removes the generated projects.
+- CI (`.github/workflows/test.yml`) runs `just run-tests` on every push and pull request. `just lint` alone runs shellcheck on `run-copier.sh` and `test/`.
+- `test/update` upgrades a layered project from the revision in its `old=` line. Move it forward only if an upgrade from there stops being supported.
 - Run `just run-tests` before you consider a change done, and add a check to `test/lib.sh` or a scenario's `run_test.sh` for new behaviour.
 
 ## Rules for the template
