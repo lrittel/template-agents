@@ -32,4 +32,18 @@ check "starter CLAUDE.md names the check" grep -qF '`make check ARGS="-q"` runs 
 check "starter CLAUDE.md points at the rules" grep -qF '.claude/rules/agent-workflow.md' CLAUDE.md
 check "agents run the check" grep -qF 'Run `make check ARGS="-q"` before every commit' .claude/agents/junior-implementer.md
 
+# The validators reject what would break the generated files or another template.
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+rejects() {
+  local question=$1 value=$2 output
+  if output=$(copier copy "$root" ../rejected --pretend --trust --defaults --skip-tasks \
+    --data project_name=options --data github_repo=example/options \
+    --data "$question=$value" 2>&1); then
+    return 1
+  fi
+  grep -qF "Validation error for question '$question'" <<<"$output"
+}
+check "project_name with a space rejected" rejects project_name 'my project'
+check "project_name starting with a digit rejected" rejects project_name 1abc
+
 finish

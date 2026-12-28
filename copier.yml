@@ -57,7 +57,7 @@ project_name:
   type: str
   help: What is the project called? (Used in agent and skill descriptions.)
   validator: >-
-    {% if not project_name.strip() %}The project name must not be empty.{% endif %}
+    {% if not (project_name | regex_search('^[A-Za-z]([-_A-Za-z0-9]*[A-Za-z0-9])?$')) %}Use letters, digits, - and _ only. Start with a letter and end with a letter or digit.{% endif %}
 
 github_repo:
   type: str
