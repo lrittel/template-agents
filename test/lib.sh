@@ -397,10 +397,40 @@ check_settings() {
   check ".gitignore: block with an older marker is replaced" test "$(grep -c '^# >>> agents-workflow' .gitignore)" = 1
 
   local before after
-  before=$(cat .claude/settings.json .gitignore | sha256sum)
+  before=$(cat .claude/settings.json .claude/agents-workflow/installed-settings.json .gitignore | sha256sum)
   .claude/agents-workflow/install.sh
-  after=$(cat .claude/settings.json .gitignore | sha256sum)
+  after=$(cat .claude/settings.json .claude/agents-workflow/installed-settings.json .gitignore | sha256sum)
   if [[ $before == "$after" ]]; then pass "install.sh is idempotent"; else fail "install.sh is idempotent"; fi
+}
+
+# install.sh removes the entries it added once the fragment drops them, and
+# keeps those that were there before. Works on a copy with its own fragment.
+# shellcheck disable=SC2329 # `check` calls the helpers.
+check_prune() {
+  local p
+  p=$(mktemp -d)
+  mkdir -p "$p/.claude/agents-workflow"
+  cp .claude/agents-workflow/{install.sh,merge-settings.jq,gitignore} "$p/.claude/agents-workflow/"
+  fragment() { jq -n --args '{permissions: {allow: $ARGS.positional}}' "$@" >"$p/.claude/agents-workflow/claude-settings.json"; }
+  allowed() { diff <(jq -r '.permissions.allow[]' "$p/.claude/settings.json") <(printf '%s\n' "$@"); }
+  install() { "$p/.claude/agents-workflow/install.sh"; }
+
+  echo '{"permissions": {"allow": ["own", "both"]}}' >"$p/.claude/settings.json"
+  fragment both kept dropped
+  install
+  check "prune: adds the missing rules" allowed own both kept dropped
+  fragment kept new
+  install
+  check "prune: removes only what it added" allowed own both kept new
+  install
+  check "prune: a second run changes nothing" allowed own both kept new
+
+  # A project from before the record existed.
+  rm "$p/.claude/agents-workflow/installed-settings.json"
+  fragment new
+  install
+  check "prune: removes nothing without a record" allowed own both kept new
+  rm -rf "$p"
 }
 
 # The intent template in planning.md and the sections capture-intent asks about

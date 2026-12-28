@@ -5,7 +5,8 @@
 # template-python) has rewritten .claude/settings.json or .gitignore.
 #
 # - .claude/settings.json: deep-merged with .claude/agents-workflow/claude-settings.json
-#   (see merge-settings.jq). Rules the workflow no longer ships are not removed.
+#   (see merge-settings.jq). Rules that an earlier run added and the workflow no
+#   longer ships are removed; installed-settings.json records them. Commit it.
 # - .gitignore: a marked block with .claude/agents-workflow/gitignore, replaced in place.
 #
 # Idempotent: a second run changes nothing.
@@ -21,14 +22,18 @@ command -v jq >/dev/null 2>&1 || {
 
 # --- .claude/settings.json ---------------------------------------------------
 settings=.claude/settings.json
+record=$here/installed-settings.json
 mkdir -p .claude
-if [[ -s $settings ]]; then
-  merged=$(jq --slurpfile fragment "$here/claude-settings.json" -f "$here/merge-settings.jq" "$settings")
-else
-  merged=$(jq . "$here/claude-settings.json")
-fi
-printf '%s\n' "$merged" >"$settings.tmp"
+current='{}'
+[[ ! -s $settings ]] || current=$(<"$settings")
+installed='{}'
+[[ ! -s $record ]] || installed=$(<"$record")
+result=$(jq --slurpfile fragment "$here/claude-settings.json" --argjson installed "$installed" \
+  -f "$here/merge-settings.jq" <<<"$current")
+jq .settings <<<"$result" >"$settings.tmp"
 mv "$settings.tmp" "$settings"
+jq .installed <<<"$result" >"$record.tmp"
+mv "$record.tmp" "$record"
 
 # --- .gitignore ----------------------------------------------------------------
 begin='# >>> agents-workflow (managed by .claude/agents-workflow/install.sh) >>>'

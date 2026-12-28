@@ -87,7 +87,10 @@ Apply the project template **first**.
   `.claude/agents-workflow/install.sh` merges into them instead of overwriting.
   Permission rules and hooks are unioned, and `.gitignore` gets a marked block.
   The script is idempotent. Run it again after the project template has
-  rewritten either file.
+  rewritten either file. It also removes rules that the template has dropped,
+  but only those it added itself, as recorded in
+  `.claude/agents-workflow/installed-settings.json` (commit that file). A rule
+  your project already had stays.
 - **The check:** agents need one command that runs every check (`check_command`,
   default `just check`). template-python has no such recipe yet, so either add
   one there or answer with an existing recipe.

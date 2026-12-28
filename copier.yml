@@ -27,6 +27,9 @@ _skip_if_exists:
   - "{{ docs_dir }}/decisions/README.md"
   - "{{ docs_dir }}/destinations/README.md"
   - "{{ docs_dir }}/intents/README.md"
+  # Written by install.sh, not rendered. Listed so that `copier update` doesn't
+  # try to re-apply the project's difference from a fresh generation to it.
+  - .claude/agents-workflow/installed-settings.json
 
 _tasks:
   # The project is its own repository. In a directory that already is one (e.g.

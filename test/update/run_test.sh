@@ -59,4 +59,20 @@ check "managed script matches the template" cmp .claude/agents-workflow/ticket.s
   "$template/template/{{ claude_dir }}/agents-workflow/ticket.sh"
 check "project template's answers untouched" test "$(sha256sum .copier-answers.yml)" = "$project_answers"
 
+# A second update, from a revision that records what it installs, to one that
+# drops a permission rule.
+save 'Update the agent workflow'
+dropped='Bash(.claude/agents-workflow/ticket.sh claim:*)'
+fragment="$template/template/{{ claude_dir }}/agents-workflow/claude-settings.json.jinja"
+check "the rule to drop is installed" grep -qF "$dropped" .claude/settings.json
+sed -i '/ticket\.sh claim:/d' "$fragment"
+(cd "$template" && save 'Drop a rule')
+
+check "second update succeeds" copier update --trust --defaults --quiet \
+  --answers-file .copier-answers.agents.yml --vcs-ref "$(git -C "$template" rev-parse HEAD)" --conflict inline
+check "second update: no conflicts" bash -c '! git grep -nE "^(<<<<<<<|>>>>>>>)( |$)"'
+check "second update: no rejected hunks" test -z "$(git ls-files --others --exclude-standard '*.rej')"
+check "dropped rule removed" bash -c '! grep -qF "$1" .claude/settings.json' _ "$dropped"
+check "project template's rules kept" jq -e '.permissions.allow | index("Bash(just run-tests)")' .claude/settings.json
+
 finish

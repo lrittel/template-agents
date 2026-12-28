@@ -134,7 +134,7 @@ section() {
 section "Questions (copier.yml)" copier.yml
 section "Files the update skips (merge by hand)" \
   'template/*glossary.md.jinja' 'template/*/README.md.jinja' 'template/*CLAUDE.md*'
-section "Settings fragment (install.sh adds rules but never removes them)" \
+section "Settings fragment (install.sh removes only the rules it recorded adding)" \
   'template/*claude-settings.json.jinja'
 
 echo "## Commit messages"
