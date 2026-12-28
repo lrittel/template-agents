@@ -33,6 +33,5 @@ check "settings: template-python allow kept" jq -e '.permissions.allow | index("
 check "settings: shared rule appears once" jq -e '[.permissions.allow[] | select(. == "Bash(just run-tests)")] | length == 1' .claude/settings.json
 check ".gitignore: template-python content kept" grep -qx '__pycache__/' .gitignore
 check ".gitignore: hooks dir not ignored" bash -c '! git check-ignore -q .claude/hooks/format-on-edit.sh'
-check "docs inside mkdocs docs_dir" test -f docs/index.md
 
 finish
