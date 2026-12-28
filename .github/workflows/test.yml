@@ -1,0 +1,19 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # test/update upgrades from an older revision.
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@v32
+      - run: nix develop -c just run-tests

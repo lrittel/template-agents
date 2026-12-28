@@ -99,11 +99,12 @@ just run-tests                                 # against gh:lrittel/template-pyt
 TEMPLATE_PYTHON=../template-python just run-tests   # against a local checkout's main
 ```
 
-`just run-tests` generates three projects under `test/*/files` (standalone,
-layered on template-python, and every non-default option) and runs
-`test/*/run_test.sh` in each. `test/lib.sh` holds the shared checks: the
-layout, leftover Jinja, agent and skill frontmatter, matching shared rules in
-each agent pair, shellcheck, idempotent settings merging, and relative links.
+`just run-tests` generates four projects under `test/*/files` (standalone,
+layered on template-python, every non-default option, and one for
+`copier update`) and runs `test/*/run_test.sh` in each. `test/lib.sh` holds the
+shared checks: the layout, leftover Jinja, agent and skill frontmatter, matching
+shared rules in each agent pair, shellcheck, idempotent settings merging, and
+relative links. CI runs the same command on every push and pull request.
 
 Notes for editing:
 

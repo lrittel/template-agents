@@ -47,13 +47,25 @@ create-test-projects: clean-test-projects
         --data use_worktrunk=true \
         --data disable_commit_signing=false
 
+    # The project template only: the test adds template-agents itself, from an
+    # older revision, and then updates it.
+    mkdir -p test/update/files
+    copier copy "{{ template_python }}" test/update/files \
+        --trust --defaults --skip-tasks --vcs-ref main \
+        --data project_name=update
+
+# Checks the template's own shell scripts. The rendered ones are checked by the tests.
+[group("test")]
+lint:
+    shellcheck -x run-copier.sh test/lib.sh test/*/run_test.sh
+
 [group("test")]
 _run-test name:
     cd "test/{{ name }}/files" && "../run_test.sh"
 
 # Generates every test project and runs its checks.
 [group("test")]
-run-tests: create-test-projects
+run-tests: lint create-test-projects
     #!/usr/bin/env bash
     set -euo pipefail
     status=0
