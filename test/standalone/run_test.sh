@@ -11,6 +11,7 @@ check_scripts
 check_ticket_graph
 check_wrapper
 check_settings
+check_prune
 check_move_doc "$docs"
 check_template_changes
 check_template_issue
