@@ -1,0 +1,92 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(just check)",
+      "Bash(git rev-parse --verify --quiet refs/spice/data)",
+      "Bash(gs log short -a)",
+      "Bash(git pull --ff-only origin main)",
+      "Bash(.claude/agents-workflow/ticket-graph.sh)",
+      "Bash(.claude/agents-workflow/ticket-show.sh:*)",
+      "Bash(.claude/agents-workflow/pr-comments.sh:*)",
+      "Bash(.claude/agents-workflow/template-changes.sh)",
+      "Bash(.claude/agents-workflow/template-changes.sh:*)",
+      "Bash(.claude/agents-workflow/template-issue.sh list)",
+      "Bash(.claude/agents-workflow/template-issue.sh create:*)",
+      "Bash(.claude/agents-workflow/template-issue.sh comment:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh label list:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh issue view:*)",
+      "Bash(git branch -vv)",
+      "Bash(git status --short)",
+      "Bash(git status --short --branch)",
+      "Bash(git branch --no-merged:*)",
+      "Bash(git branch --merged:*)",
+      "Bash(git log:*)",
+      "Bash(git diff --stat:*)",
+      "Bash(git ls-files:*)",
+      "Bash(.claude/agents-workflow/ticket.sh create:*)",
+      "Bash(.claude/agents-workflow/ticket.sh block:*)",
+      "Bash(.claude/agents-workflow/ticket.sh unblock:*)",
+      "Bash(.claude/agents-workflow/ticket.sh check:*)",
+      "Bash(.claude/agents-workflow/ticket.sh sub-issue:*)",
+      "Bash(.claude/agents-workflow/ticket.sh claim:*)",
+      "Bash(.claude/agents-workflow/ticket.sh unready:*)",
+      "Bash(.claude/agents-workflow/ticket.sh comment:*)",
+      "Bash(.claude/agents-workflow/ticket.sh escalate:*)",
+      "Bash(.claude/agents-workflow/ticket.sh promote:*)",
+      "Bash(.claude/agents-workflow/ticket.sh tier:*)",
+      "Bash(.claude/agents-workflow/ticket.sh kind:*)",
+      "Bash(.claude/agents-workflow/ticket.sh needs-owner:*)",
+      "Bash(.claude/agents-workflow/ticket.sh reviewed:*)",
+      "Bash(.claude/agents-workflow/ticket.sh close * completed)",
+      "Bash(.claude/agents-workflow/ticket.sh pr-base:*)",
+      "Bash(.claude/agents-workflow/ticket.sh pr-milestone:*)",
+      "Bash(.claude/agents-workflow/ticket.sh pr-body:*)"
+    ],
+    "ask": [
+      "Bash(.claude/agents-workflow/setup-github-labels.sh)",
+      "Bash(.claude/agents-workflow/ticket.sh ready:*)",
+      "Bash(.claude/agents-workflow/ticket.sh body:*)",
+      "Bash(.claude/agents-workflow/ticket.sh answered:*)",
+      "Bash(.claude/agents-workflow/ticket.sh close * not-planned)",
+      "Bash(.claude/agents-workflow/ticket.sh close * duplicate *)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)",
+      "Bash(gs *--force*)",
+      "Bash(gs repo init:*)"
+    ],
+    "deny": [
+      "Bash(git push *--delete*)",
+      "Bash(git push -d*)",
+      "Bash(git push * -d*)",
+      "Bash(git push * :*-*)",
+      "Bash(gh pr merge:*)",
+      "Bash(gs repo sync:*)",
+      "Bash(git config --global:*)",
+      "Bash(git config --system:*)",
+      "Bash(gh issue create:*)",
+      "Bash(gh issue edit:*)",
+      "Bash(gh issue close:*)",
+      "Bash(gh issue comment:*)",
+      "Bash(gh pr edit:*)",
+      "mcp__github__issue_write",
+      "mcp__github__sub_issue_write",
+      "mcp__github__add_issue_comment",
+      "mcp__github__update_issue_comment",
+      "mcp__github__update_issue_status",
+      "mcp__github__update_pull_request",
+      "mcp__github__merge_pull_request"
+    ]
+  },
+  "sandbox": {
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "api.github.com"
+      ]
+    }
+  }
+}

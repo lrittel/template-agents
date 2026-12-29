@@ -1,0 +1,15 @@
+# The Claude Code sandbox mounts empty device nodes over paths it protects, so
+# they show up as untracked files in a sandboxed `git status`. Only paths that
+# are never project content are ignored here. Others the sandbox masks, such as
+# .claude/hooks, .claude/commands, .mcp.json, .gitmodules, or .vscode, can be
+# real project files and are deliberately not ignored: never `git add` a
+# character device (`ls -l` shows a leading `c`).
+/.bash_profile
+/.bashrc
+/.gitconfig
+/.profile
+/.ripgreprc
+/.zprofile
+/.zshrc
+/.claude/settings.local.json
+/.claude/scheduled_tasks.json
