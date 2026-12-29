@@ -19,7 +19,7 @@ Before the first ticket, run `scout` for a resume survey. A branch, commit, or P
 
 Run the tickets one at a time, in the order given. Each branch stacks on the previous one.
 
-1. **Read** the ticket and its comments with `.claude/agents-workflow/ticket-show.sh <nn>`. Stop if it carries `needs:owner`, or if it is not Ready as "Tasks" in `{{ docs_dir }}/workflow.md` defines it. Report which condition fails.
+1. **Read** the ticket and its comments with `.claude/agents-workflow/ticket-show.sh <nn>`. Stop if it carries `needs:owner`, or if it is not Ready as {% if planning_docs %}"Tasks" in `{{ docs_dir }}/workflow.md`{% else %}"Tickets" in the rules file{% endif %} defines it. Report which condition fails.{% if not planning_docs %} When the user asked for an issue that isn't Ready yet, offer to prepare it as step 2 of `orchestrate` describes, and go on once they approve it.{% endif %}
 2. **Claim** it: `.claude/agents-workflow/ticket.sh claim <nn>`.
 3. **Branch.** Name it `<nn>-<slug>`: the issue number, then a short kebab-case slug of the title, such as `42-parse-config-file`. Tools match a branch to its ticket by the number. Stack it on the previous ticket's branch, or on `{{ trunk_branch }}`. When `orchestrate` didn't call you, update `{{ trunk_branch }}` before branching from it: `git switch {{ trunk_branch }}`, then `git pull --ff-only origin {{ trunk_branch }}`. If the pull fails, use the local trunk and say so in the report. If git-spice tracks the repository (see "Git" in the rules file), switch to the base and run `gs branch create <nn>-<slug>`. Otherwise run `git switch -c <nn>-<slug> <base>`.
    If the branch already exists, switch to it and continue. Uncommitted changes on it are an interrupted implementer's work (for example, a usage limit). Keep them, tell the implementer to start from them, and never stash or reset.
@@ -39,15 +39,21 @@ Run the tickets one at a time, in the order given. Each branch stacks on the pre
 
 ## Briefs
 
-Agents start with no context. Give each one the issue number, the branch and its base, the ADRs and doc sections to read (by heading), the "Done when" checklist, and any constraints. Point to documents instead of pasting them. Run one agent at a time.
+Agents start with no context. Give each one the issue number, the branch and its base, {% if planning_docs %}the ADRs and doc sections to read (by heading),{% else %}the docs to read,{% endif %} the "Done when" checklist, and any constraints. Point to documents instead of pasting them. Run one agent at a time.
 
+{% if not planning_docs -%}
+## Bugs found on the way
+
+A small fix, as "Small fixes" in the rules file defines it, goes into the ticket's branch. For any other bug an agent reports, search the open issues first. If none covers it, write what is broken, how to reproduce it, and the commit to a file under `$TMPDIR`, and run `.claude/agents-workflow/ticket.sh create bug "<title>" <file>`. Add its URL to the report. It waits for the user's approval like any other issue.
+
+{% endif -%}
 ## Workflow friction
 
 When an agent's report lists workflow friction, or you met some yourself, file it with `report-template-issue` once the ticket has its verdict or has stopped. Add the URLs to the report.
 
 ## Escalating a ticket
 
-- **Record** every escalation on the issue, so planning sessions can calibrate tiers: `.claude/agents-workflow/ticket.sh escalate <nn> <agent> "<the question or blocker, in one or two sentences>"`.
+- **Record** every escalation on the issue, so {% if planning_docs %}planning sessions can calibrate tiers{% else %}later runs can calibrate tiers{% endif %}: `.claude/agents-workflow/ticket.sh escalate <nn> <agent> "<the question or blocker, in one or two sentences>"`.
 - **Relabel** only when the senior tier finishes the ticket, because the label picks the reviewer: `.claude/agents-workflow/ticket.sh promote <nn>`. A ticket handed back with **settled** keeps `tier:junior`.
 - A ticket is handed off at most once, whatever its tier. An escalation from `junior-implementer` after a hand-off goes to `senior-implementer` to take over.
 

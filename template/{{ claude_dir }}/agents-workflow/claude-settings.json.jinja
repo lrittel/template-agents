@@ -16,9 +16,13 @@
       {{ ("Bash(git pull --ff-only origin " ~ trunk_branch ~ ")") | tojson }},
       "Bash(.claude/agents-workflow/ticket-graph.sh)",
       "Bash(.claude/agents-workflow/ticket-show.sh:*)",
+{%- if planning_docs %}
       "Bash(.claude/agents-workflow/milestones.sh)",
+{%- endif %}
       "Bash(.claude/agents-workflow/pr-comments.sh:*)",
+{%- if planning_docs %}
       "Bash(.claude/agents-workflow/move-doc.sh:*)",
+{%- endif %}
       "Bash(.claude/agents-workflow/template-changes.sh)",
       "Bash(.claude/agents-workflow/template-changes.sh:*)",
       "Bash(.claude/agents-workflow/template-issue.sh list)",
@@ -41,7 +45,9 @@
       "Bash(.claude/agents-workflow/ticket.sh unblock:*)",
       "Bash(.claude/agents-workflow/ticket.sh check:*)",
       "Bash(.claude/agents-workflow/ticket.sh sub-issue:*)",
+{%- if planning_docs %}
       "Bash(.claude/agents-workflow/ticket.sh milestone-create:*)",
+{%- endif %}
       "Bash(.claude/agents-workflow/ticket.sh claim:*)",
       "Bash(.claude/agents-workflow/ticket.sh unready:*)",
       "Bash(.claude/agents-workflow/ticket.sh comment:*)",
@@ -61,7 +67,9 @@
       "Bash(.claude/agents-workflow/ticket.sh ready:*)",
       "Bash(.claude/agents-workflow/ticket.sh body:*)",
       "Bash(.claude/agents-workflow/ticket.sh answered:*)",
+{%- if planning_docs %}
       "Bash(.claude/agents-workflow/ticket.sh milestone-close:*)",
+{%- endif %}
       "Bash(.claude/agents-workflow/ticket.sh close * not-planned)",
       "Bash(.claude/agents-workflow/ticket.sh close * duplicate *)",
       "Bash(git push *--force*)",

@@ -31,6 +31,20 @@ _skip_if_exists:
   # try to re-apply the project's difference from a fresh generation to it.
   - .claude/agents-workflow/installed-settings.json
 
+# What only the planning docs need. Without them (planning_docs), the workflow
+# works through the open issues alone.
+# An update also applies these patterns to the version it updates from, whose
+# answers may predate the question: without the default, they would all match.
+_exclude:
+  - "{% if not planning_docs | default(true) %}/{{ docs_dir }}{% endif %}"
+  - "{% if not planning_docs | default(true) %}/.claude/skills/capture-intent{% endif %}"
+  - "{% if not planning_docs | default(true) %}/.claude/skills/planning-session{% endif %}"
+  - "{% if not planning_docs | default(true) %}/.claude/skills/record-decision{% endif %}"
+  - "{% if not planning_docs | default(true) %}/.claude/skills/triage-bugs{% endif %}"
+  - "{% if not planning_docs | default(true) %}/.claude/agents-workflow/milestones.sh{% endif %}"
+  - "{% if not planning_docs | default(true) %}/.claude/agents-workflow/move-doc.sh{% endif %}"
+  - "{% if not planning_docs | default(true) %}/.github/ISSUE_TEMPLATE/planning.md{% endif %}"
+
 _tasks:
   # The project is its own repository. In a directory that already is one (e.g.
   # after template-python), `git init` only reinitialises and keeps the branch,
@@ -83,8 +97,16 @@ trunk_branch:
   help: What is the trunk branch that ticket stacks start from?
   default: main
 
+planning_docs:
+  type: bool
+  help: >-
+    Plan in documents (intents, destinations, decisions) and planning sessions?
+    Answer no for a lighter workflow that works through the open issues only.
+  default: true
+
 docs_dir:
   type: str
+  when: "{{ planning_docs }}"
   help: >-
     Where do the planning docs (workflow, destinations, decisions, glossary)
     live?

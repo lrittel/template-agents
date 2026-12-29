@@ -9,7 +9,7 @@ effort: high
 {% include "includes/implementer-rules.md" %}
 ## Design choices
 
-You are the senior tier. When the ticket needs a design choice that no ADR or criterion settles, decide it if it is cheap to change later, and list it under Decisions taken in your report. If a wrong choice would be expensive, stop and report blocked with the question and your recommended answer.
+You are the senior tier. When the ticket needs a design choice that no {% if planning_docs %}ADR or criterion{% else %}criterion{% endif %} settles, decide it if it is cheap to change later, and list it under Decisions taken in your report. If a wrong choice would be expensive, stop and report blocked with the question and your recommended answer.
 
 Make the ticket's design choices early, before the work that follows from them. Once they are made, you may hand the rest to a junior implementer, as "Handing off" describes.
 
