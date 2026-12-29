@@ -9,10 +9,12 @@ A copier template that adds an agent-based workflow for Claude Code (orchestrato
 - `includes/`: Jinja partials shared by the junior/senior agent pairs. Includes resolve from the repository root, not from `template/`, so they are never copied into projects.
 - `test/`: one directory per scenario with a `run_test.sh`, and `lib.sh` with the shared checks. Generated projects land in `test/*/files` (ignored).
 - `run-copier.sh`, `flake.nix`: the `nix run` wrapper.
+- `.claude/`, `.github/ISSUE_TEMPLATE/` and `.github/pull_request_template.md` in the root: this template applied to its own repository. Change the sources in `template/`, never these copies. They change with the `update-template` skill.
 
 ## Commands
 
 - `just run-tests` generates every test project and runs its checks. `TEMPLATE_PYTHON=../template-python just run-tests` layers onto a local template-python checkout instead of GitHub; its committed `main` is used, not its working tree.
+- `just check` is the same. The repository's own agent workflow uses it.
 - `just clean-test-projects` removes the generated projects.
 - CI (`.github/workflows/test.yml`) runs `just run-tests` on every push and pull request. `just lint` alone runs shellcheck on `run-copier.sh` and `test/`.
 - `test/update` upgrades a layered project from the revision in its `old=` line. Move it forward only if an upgrade from there stops being supported.
