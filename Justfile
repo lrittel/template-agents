@@ -5,6 +5,10 @@ template_python := env("TEMPLATE_PYTHON", "gh:lrittel/template-python")
 _list:
     just --list
 
+# Runs every check.
+[group("test")]
+check: run-tests
+
 # Removes the generated test projects. Inside the Claude Code sandbox the
 # generated .claude/ paths are read-only, so run this outside it.
 [group("test")]
