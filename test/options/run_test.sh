@@ -25,6 +25,9 @@ check "restack moves the stack off a merged branch" grep -qF 'git rebase --updat
 check "worktrunk config exists" test -f .config/wt.toml
 check "worktrunk keeps its own template var" grep -qF '{{ repo_path }}/../develop' .config/wt.toml
 check "worktrunk runs the check" grep -qF 'check = "make check ARGS=\"-q\""' .config/wt.toml
+check "update command recorded" grep -qx 'update_command: compose update' .copier-answers.agents.yml
+check "update skill runs the update command" grep -qF '`compose update --defaults`' .claude/skills/update-template/SKILL.md
+check "update skill doesn't run copier" bash -c '! grep -qF "copier update --trust" .claude/skills/update-template/SKILL.md'
 check "signing left alone" jq -e 'has("env") | not' .claude/settings.json
 check "quoted check command allowed" jq -e '.permissions.allow | index("Bash(make check ARGS=\"-q\")")' .claude/settings.json
 check "starter CLAUDE.md written" grep -qx '# options' CLAUDE.md
