@@ -44,7 +44,8 @@ project_answers=$(sha256sum .copier-answers.yml)
 old_answers=$(grep '^_commit:' .copier-answers.agents.yml)
 
 check "update succeeds" copier update --trust --defaults --quiet \
-  --answers-file .copier-answers.agents.yml --vcs-ref "$new" --conflict inline
+  --answers-file .copier-answers.agents.yml --vcs-ref "$new" --conflict inline \
+  --data 'update_command=compose update'
 
 check "no conflicts" bash -c '! git grep -nE "^(<<<<<<<|>>>>>>>)( |$)"'
 check "no rejected hunks" test -z "$(git ls-files --others --exclude-standard '*.rej')"
@@ -72,6 +73,8 @@ check "second update succeeds" copier update --trust --defaults --quiet \
   --answers-file .copier-answers.agents.yml --vcs-ref "$(git -C "$template" rev-parse HEAD)" --conflict inline
 check "second update: no conflicts" bash -c '! git grep -nE "^(<<<<<<<|>>>>>>>)( |$)"'
 check "second update: no rejected hunks" test -z "$(git ls-files --others --exclude-standard '*.rej')"
+check "second update: update command kept" grep -qx 'update_command: compose update' .copier-answers.agents.yml
+check "second update: skill still runs the update command" grep -qF '`compose update --defaults`' .claude/skills/update-template/SKILL.md
 check "dropped rule removed" bash -c '! grep -qF "$1" .claude/settings.json' _ "$dropped"
 check "project template's rules kept" jq -e '.permissions.allow | index("Bash(just run-tests)")' .claude/settings.json
 

@@ -75,6 +75,11 @@ Apply the project template **first**.
   command on a branch, resolves conflicts, merges template changes into the
   files copier skips, removes permission rules the template dropped, applies
   the template's `Migration:` notes, and runs the check.
+- **Tools that apply several templates** can pass `--data update_command="..."`:
+  the skill then runs that command instead of `copier update`. The command must
+  update every template of the project in the current directory, commit each
+  update, stop at conflicts, and accept `--defaults` and `--data`. The answer is
+  recorded, but never asked for unless it is set.
 - **Reporting problems:** agents file workflow friction as issues on the
   template with the `report-template-issue` skill, without asking first. The
   repository comes from `_src_path`, so a project generated from a fork reports

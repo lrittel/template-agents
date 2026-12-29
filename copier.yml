@@ -53,6 +53,19 @@ claude_dir:
   default: .claude
   when: false
 
+# For tools that apply this template together with others: the command that
+# updates all of a project's templates. The update-template skill then runs it
+# instead of `copier update`. It is passed with `--data`, and only asked about
+# once it has a value. Not `when: false`: copier wouldn't record the answer, and
+# the next update would lose it.
+update_command:
+  type: str
+  help: >-
+    Which command updates all templates of this project? It must commit each
+    template's update, stop at conflicts, and accept --defaults and --data.
+  default: ""
+  when: "{{ update_command is defined and update_command != '' }}"
+
 project_name:
   type: str
   help: What is the project called? (Used in agent and skill descriptions.)

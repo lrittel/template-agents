@@ -45,6 +45,7 @@ create-test-projects: clean-test-projects
         --data 'check_command=make check ARGS="-q"' \
         --data generate_claude_md=true \
         --data use_worktrunk=true \
+        --data 'update_command=compose update' \
         --data disable_commit_signing=false
 
     # The project template only: the test adds template-agents itself, from an
