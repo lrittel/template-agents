@@ -23,32 +23,60 @@ finish() {
   echo "all checks passed"
 }
 
-# The files every generated project must contain, for a given docs dir.
+# The files every generated project must contain, for a given docs dir. Without
+# one, the project has no planning docs.
 check_layout() {
-  local docs=$1 f
+  local docs=${1:-} f planning=()
+  [[ -z $docs ]] || planning=(
+    .claude/skills/{triage-bugs,record-decision,planning-session,capture-intent}/SKILL.md
+    .github/ISSUE_TEMPLATE/planning.md
+    .claude/agents-workflow/{milestones,move-doc}.sh
+    "$docs"/{workflow,planning,orchestrate,glossary}.md
+    "$docs"/{decisions,destinations,intents}/README.md
+    "$docs"/decisions/{proposed,accepted,superseded,rejected}/README.md
+    "$docs"/destinations/{open,reached,cancelled}/README.md
+    "$docs"/intents/{draft,accepted,rejected,superseded}/README.md
+  )
   for f in \
     .claude/agents/{junior,senior}-{implementer,reviewer}.md \
     .claude/agents/scout.md \
-    .claude/skills/{orchestrate,execute-ticket,submit-ticket,restack-stack,wrap-up,triage-bugs,record-decision,planning-session,capture-intent,update-template,report-template-issue}/SKILL.md \
+    .claude/skills/{orchestrate,execute-ticket,submit-ticket,restack-stack,wrap-up,update-template,report-template-issue}/SKILL.md \
     .claude/rules/agent-workflow.md \
     .claude/settings.json \
-    .github/ISSUE_TEMPLATE/{task,bug,planning}.md \
+    .github/ISSUE_TEMPLATE/{task,bug}.md \
     .github/ISSUE_TEMPLATE/config.yml \
     .github/pull_request_template.md \
-    .claude/agents-workflow/ticket.sh .claude/agents-workflow/ticket-graph.sh .claude/agents-workflow/ticket-show.sh .claude/agents-workflow/milestones.sh .claude/agents-workflow/pr-comments.sh \
+    .claude/agents-workflow/ticket.sh .claude/agents-workflow/ticket-graph.sh .claude/agents-workflow/ticket-show.sh .claude/agents-workflow/pr-comments.sh \
     .claude/agents-workflow/{install.sh,merge-settings.jq,claude-settings.json,setup-github-labels.sh,gitignore,template-changes.sh,template-issue.sh} \
-    "$docs"/{workflow,planning,orchestrate,glossary}.md \
-    "$docs"/{decisions,destinations,intents}/README.md \
-    "$docs"/decisions/{proposed,accepted,superseded,rejected}/README.md \
-    "$docs"/destinations/{open,reached,cancelled}/README.md \
-    "$docs"/intents/{draft,accepted,rejected,superseded}/README.md \
-    .claude/agents-workflow/move-doc.sh \
+    ${planning[@]+"${planning[@]}"} \
     .copier-answers.agents.yml; do
     check "exists: $f" test -f "$f"
   done
-  for f in .claude/agents-workflow/ticket.sh .claude/agents-workflow/ticket-graph.sh .claude/agents-workflow/ticket-show.sh .claude/agents-workflow/milestones.sh .claude/agents-workflow/pr-comments.sh .claude/agents-workflow/move-doc.sh .claude/agents-workflow/install.sh .claude/agents-workflow/setup-github-labels.sh .claude/agents-workflow/template-changes.sh .claude/agents-workflow/template-issue.sh; do
+  for f in .claude/agents-workflow/*.sh; do
     check "executable: $f" test -x "$f"
   done
+}
+
+# A project without planning docs has none of their files, permission rules, or
+# mentions. The scripts are the same in both modes, so they are not searched.
+check_light() {
+  local f
+  for f in docs .claude/skills/{triage-bugs,record-decision,planning-session,capture-intent} \
+    .github/ISSUE_TEMPLATE/planning.md .claude/agents-workflow/{milestones,move-doc}.sh; do
+    check "light: absent: $f" test ! -e "$f"
+  done
+  if grep -rnE 'ADR|DEST|INTn|[Ii]ntents?\b|[Dd]estination|glossary|kind:planning|[Pp]lanning (session|ticket|work)|[/`](workflow|planning)\.md|move-doc|milestones\.sh|milestone-|triage-bugs|capture-intent|record-decision|docs/project' \
+    .claude/agents .claude/skills .claude/rules .claude/settings.json .github/ISSUE_TEMPLATE .github/pull_request_template.md \
+    .claude/agents-workflow/setup-github-labels.sh; then
+    fail "light: no mention of the planning docs"
+  else
+    pass "light: no mention of the planning docs"
+  fi
+  check "light: rules define a Ready ticket" grep -qx '## Tickets' .claude/rules/agent-workflow.md
+  check "light: rules define the tiers" grep -qx '### Tiers' .claude/rules/agent-workflow.md
+  check "light: rules define small fixes" grep -qx '### Small fixes' .claude/rules/agent-workflow.md
+  check "light: orchestrate picks from the open issues" grep -qx '## 2. Pick the work' .claude/skills/orchestrate/SKILL.md
+  check "light: approving asks the user" rule_matches ask ".claude/agents-workflow/ticket.sh ready 1 2"
 }
 
 # Nothing copier should have rendered is left as raw Jinja, in the files this
@@ -57,7 +85,7 @@ check_layout() {
 # Bash's `${#array[@]}` is not a Jinja comment.
 check_rendered() {
   if grep -rnE '\{\{|\{%|(^|[^$])\{#' .claude/agents .claude/skills .claude/rules \
-    .github/ISSUE_TEMPLATE .github/pull_request_template.md .claude/agents-workflow "$1"; then
+    .github/ISSUE_TEMPLATE .github/pull_request_template.md .claude/agents-workflow ${1:+"$1"}; then
     fail "no unrendered Jinja"
   else
     pass "no unrendered Jinja"
@@ -337,6 +365,14 @@ rule_matches() {
 }
 export -f rule_matches
 
+# The rules only the planning docs need.
+check_planning_settings() {
+  check "settings: ticket.sh milestone-close asks" rule_matches ask ".claude/agents-workflow/ticket.sh milestone-close DEST0001"
+  check "settings: ticket.sh milestone-create allowed" rule_matches allow ".claude/agents-workflow/ticket.sh milestone-create T D"
+  check "settings: milestones.sh allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/milestones.sh)")' .claude/settings.json
+  check "settings: move-doc.sh allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/move-doc.sh:*)")' .claude/settings.json
+}
+
 # The settings fragment is merged in, and a second install run changes nothing.
 check_settings() {
   check "settings.json is valid JSON" jq -e . .claude/settings.json
@@ -347,8 +383,7 @@ check_settings() {
   check "settings: ticket.sh body asks" jq -e '.permissions.ask | index("Bash(.claude/agents-workflow/ticket.sh body:*)")' .claude/settings.json
   check "settings: ticket.sh answered asks" jq -e '.permissions.ask | index("Bash(.claude/agents-workflow/ticket.sh answered:*)")' .claude/settings.json
   check "settings: pr-comments.sh allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/pr-comments.sh:*)")' .claude/settings.json
-  check "settings: ticket.sh milestone-close asks" jq -e '.permissions.ask | index("Bash(.claude/agents-workflow/ticket.sh milestone-close:*)")' .claude/settings.json
-  for c in create block unblock check sub-issue milestone-create; do
+  for c in create block unblock check sub-issue; do
     check "settings: ticket.sh $c allowed" jq -e --arg r "Bash(.claude/agents-workflow/ticket.sh $c:*)" '.permissions.allow | index($r)' .claude/settings.json
   done
   check "settings: gh label list allowed" rule_matches allow "gh label list --limit 200"
@@ -382,8 +417,7 @@ check_settings() {
   done
   check "settings: git branch -D not allowed" jq -e '(.permissions.allow | map(test("^Bash\\(git branch(:|\\))")) | any) | not' .claude/settings.json
   check "scout forbids git -C and raw gh api" bash -c 'grep -q "Never use raw .gh api" .claude/agents/scout.md && grep -q "Never use .git -C" .claude/agents/scout.md'
-  check "settings: milestones.sh allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/milestones.sh)")' .claude/settings.json
-  check "settings: move-doc.sh allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/move-doc.sh:*)")' .claude/settings.json
+  if [[ -e .claude/agents-workflow/move-doc.sh ]]; then check_planning_settings; fi
   check "settings: template-changes.sh allowed" jq -e '.permissions.allow | index("Bash(.claude/agents-workflow/template-changes.sh)")' .claude/settings.json
   for c in "list" "create bug T f" "comment 3 f"; do
     check "settings: template-issue.sh allowed: $c" rule_matches allow ".claude/agents-workflow/template-issue.sh $c"
@@ -602,5 +636,5 @@ check_links() {
     # Inline code spans hold examples, and `nnnn`/`<...>` mark template placeholders.
     done < <(sed -E 's/`[^`]*`//g' "$file" | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\((.*)\)$/\1/' |
       grep -vE '^(https?:|mailto:|#)' | grep -vE '<|nnnn' || true)
-  done < <(find "$1" .claude/rules -name '*.md')
+  done < <(find ${1:+"$1"} .claude/rules -name '*.md')
 }

@@ -57,6 +57,28 @@ existing repository) and `.claude/agents-workflow/install.sh`.
 | `.claude/agents-workflow/`          | The settings fragment, the installer that merges it, the label setup script, and `template-changes.sh`, which reports what a template update brings, and `template-issue.sh`, which files issues on this repository |
 | `.config/wt.toml`                   | Optional: a worktrunk `pre-merge` hook that runs the check command                      |
 
+## Without the planning docs
+
+Answer the question `planning_docs` with no (`--data planning_docs=false`) for a
+lighter workflow that works through the open issues only. `<docs_dir>/`, the
+planning skills (`planning-session`, `capture-intent`, `record-decision`,
+`triage-bugs`), `move-doc.sh`, `milestones.sh`, and the planning issue template
+are left out. Agents, tiers, reviews, stacks, and submitting stay the same.
+
+- **Any open issue can be worked,** whatever its labels. `orchestrate` reads the
+  ones that aren't approved yet and proposes a "Done when" checklist, a tier, and
+  blockers for each. It asks once which ones you approve, then runs without
+  further questions until the wrap-up. `/orchestrate plan` only prints this.
+- **The issue holds everything.** The approved checklist and your answers are
+  posted as a comment. The issue's own text is never edited.
+- **Readiness, tiers, and small fixes** are defined in
+  `.claude/rules/agent-workflow.md`, under "Tickets".
+
+To switch an existing project, pass the new answer to an update:
+`copier update --trust --defaults --answers-file .copier-answers.agents.yml --data planning_docs=false`.
+This removes the files the template generated, including your edits to them (Git
+still has them). Intents, destinations, and ADRs you wrote stay.
+
 ## Composing with another template
 
 The template never overwrites a file that a project template owns: no
@@ -107,9 +129,9 @@ just run-tests                                 # against gh:lrittel/template-pyt
 TEMPLATE_PYTHON=../template-python just run-tests   # against a local checkout's main
 ```
 
-`just run-tests` generates four projects under `test/*/files` (standalone,
-layered on template-python, every non-default option, and one for
-`copier update`) and runs `test/*/run_test.sh` in each. `test/lib.sh` holds the
+`just run-tests` generates five projects under `test/*/files` (standalone,
+layered on template-python, every non-default option, one without the planning
+docs, and one for `copier update`) and runs `test/*/run_test.sh` in each. `test/lib.sh` holds the
 shared checks: the layout, leftover Jinja, agent and skill frontmatter, matching
 shared rules in each agent pair, shellcheck, idempotent settings merging, and
 relative links. CI runs the same command on every push and pull request.

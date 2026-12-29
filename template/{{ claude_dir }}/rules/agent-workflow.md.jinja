@@ -1,21 +1,47 @@
 # Agent workflow
 
-{{ project_name }} is planned and built with an agent workflow. Claude Code loads this file at session start, alongside `CLAUDE.md`. It is managed by template-agents (copier): change the template, or expect `copier update` to merge your edits. Update to a newer template revision with the `update-template` skill.
+{{ project_name }} is {% if planning_docs %}planned and {% endif %}built with an agent workflow. Claude Code loads this file at session start, alongside `CLAUDE.md`. It is managed by template-agents (copier): change the template, or expect `copier update` to merge your edits. Update to a newer template revision with the `update-template` skill.
 
 ## Process
 
+{% if planning_docs -%}
 - Planning (intents, destinations, open questions, decisions) lives in `{{ docs_dir }}/`. `planning.md` and `workflow.md` there explain the process. Skills name the sections they need: read those, not the whole files.
 - Intents, destinations, and decisions sit in one folder per state (`{{ docs_dir }}/intents/draft/`, `destinations/open/`, `decisions/accepted/`, ...). Change a state only with `.claude/agents-workflow/move-doc.sh <ID> <state>`, which moves the file, sets its `Status:` line, and rewrites the links to it. Never move one or edit its `Status:` line by hand.
 - A new want is captured as a draft intent (`INTnnnn`, in `{{ docs_dir }}/intents/draft/`) with `capture-intent`, in its author's words, before anyone designs for it. Only a planning session accepts an intent into a destination. An accepted intent is frozen: a changed want becomes a new intent that supersedes it. Use the terms in `{{ docs_dir }}/glossary.md` in code, docs, and issues, and add new terms there.
-- Units of work are GitHub milestones, issues, and sub-issues in `{{ github_repo }}`. The issue's status field tracks progress: Backlog is unapproved, Todo marks an approved (Ready) ticket, In progress and In review follow the work, and a closed issue is Done. The assignee is the claim. Never assign a ticket the user has not approved, except by claiming it: GitHub moves an assigned issue to Todo. `workflow.md` has the table under "Status".
-- Issues are labelled `kind:task`, `kind:bug`, or `kind:planning`, and tasks carry `tier:junior` or `tier:senior`. Bugs are triaged in planning sessions. Commits for an issue carry `Refs #nn`. A PR that completes its ticket uses `Closes #nn` on its last commit and in its PR description; a PR that only part-completes it uses `Refs #nn` throughout. A small fix with no issue has neither.
-- Skills in `.claude/skills/` (`orchestrate`, `wrap-up`, `planning-session`, `capture-intent`, `execute-ticket`, `submit-ticket`, `triage-bugs`, `record-decision`, `restack-stack`, `update-template`, `report-template-issue`) and agents in `.claude/agents/` (`junior-`/`senior-implementer`, `junior-`/`senior-reviewer`, `scout`) carry out this process. `/orchestrate` is the entry point.
+{% endif -%}
+- Units of work are GitHub {% if planning_docs %}milestones, issues, and sub-issues{% else %}issues and sub-issues, one PR per issue,{% endif %} in `{{ github_repo }}`. The issue's status field tracks progress: Backlog is unapproved, Todo marks an approved (Ready) ticket, In progress and In review follow the work, and a closed issue is Done. The assignee is the claim. Never assign a ticket the user has not approved, except by claiming it: GitHub moves an assigned issue to Todo.{% if planning_docs %} `workflow.md` has the table under "Status".{% endif %}
+{% if planning_docs %}- Issues are labelled `kind:task`, `kind:bug`, or `kind:planning`, and tasks carry `tier:junior` or `tier:senior`. Bugs are triaged in planning sessions.{% else %}- Approved issues carry `tier:junior` or `tier:senior`. `needs:owner` marks an issue that waits for the user, with a comment that says for what. The kind labels (`kind:task`, `kind:bug`) are only informative.{% endif %} Commits for an issue carry `Refs #nn`. A PR that completes its ticket uses `Closes #nn` on its last commit and in its PR description; a PR that only part-completes it uses `Refs #nn` throughout. A small fix with no issue has neither.
+- Skills in `.claude/skills/` (`orchestrate`, `wrap-up`, {% if planning_docs %}`planning-session`, `capture-intent`, {% endif %}`execute-ticket`, `submit-ticket`, {% if planning_docs %}`triage-bugs`, `record-decision`, {% endif %}`restack-stack`, `update-template`, `report-template-issue`) and agents in `.claude/agents/` (`junior-`/`senior-implementer`, `junior-`/`senior-reviewer`, `scout`) carry out this process. `/orchestrate` is the entry point.
 - Tracker reads: `.claude/agents-workflow/ticket-graph.sh` for the graph of open tickets, `.claude/agents-workflow/ticket-show.sh <nn>` for one issue in full, open or closed, and `gh issue list --state all --search "<text>"` to find issues, including closed ones.
 - Tracker writes go through `.claude/agents-workflow/ticket.sh`; run it with `help` for its commands. Raw `gh issue create/edit/close/comment` and `gh pr edit`, and the GitHub MCP server's tools for the same writes, are denied in `.claude/settings.json`.
 - If a tracker write fails because a workflow label is missing, offer the user to run `.claude/agents-workflow/setup-github-labels.sh`, which creates them, and run it only once they agree.
 - When the workflow itself gets in the way (a skill, agent, rule, permission, or script from template-agents), file it on the template with `report-template-issue`. Implementers, reviewers, and `scout` put it in their report as **Workflow friction** instead, and the session that runs them files it.
 - `{{ check_command }}` runs every check. Run it before you consider work done; implementers commit only after it passes.
 
+{% if not planning_docs -%}
+## Tickets
+
+There are no planning documents: the issue holds everything about its work. An issue is **Ready** when all of these hold:
+
+- It has a "Done when" checklist, in its body or in a comment by the user, that settles what to build.
+- It has a tier.
+- It has no open question that is expensive to get wrong.
+- The user approved it, which its status records (Todo or later). `orchestrate` proposes the checklist and the tier, and asks for the approval. Assigning someone also sets Todo, so an issue without a tier is not approved.
+
+A choice that is cheap to change later is taken and listed in the PR under *Decisions taken*. An expensive one stops the ticket with `needs:owner`, a question, and a recommended answer. The answer goes on the issue as a comment.
+
+### Tiers
+
+- **`tier:junior`** (Sonnet): the checklist settles what to build. The change stays in one component and follows patterns the code already has.
+- **`tier:senior`** (Opus): the ticket needs design judgment. It introduces an interface or pattern the code does not have yet, spans components, touches concurrency, persistence formats, or external interfaces, or its criteria leave room for interpretation.
+
+When in doubt, choose junior: a junior agent escalates a design choice it can't settle.
+
+### Small fixes
+
+A bug found while working on a ticket is fixed in that ticket's PR if the fix takes 20 lines or fewer and needs no decision: as its own commit, mentioned in the PR description. Any other bug becomes an issue.
+
+{% endif -%}
 ## Git
 
 - Ticket branches are named `<nn>-<slug>` and stack on each other, starting from `{{ trunk_branch }}`.

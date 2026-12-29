@@ -78,4 +78,25 @@ check "second update: skill still runs the update command" grep -qF '`compose up
 check "dropped rule removed" bash -c '! grep -qF "$1" .claude/settings.json' _ "$dropped"
 check "project template's rules kept" jq -e '.permissions.allow | index("Bash(just run-tests)")' .claude/settings.json
 
+# Switching to the light workflow and back. What the template generated goes and
+# comes back; what the project wrote stays.
+printf '# ADR0001: Ours\n' >"$docs/decisions/accepted/ADR0001-ours.md"
+save 'Second update'
+switch() {
+  copier update --trust --defaults --quiet --answers-file .copier-answers.agents.yml \
+    --vcs-ref "$(git -C "$template" rev-parse HEAD)" --conflict inline --data "planning_docs=$1"
+}
+check "switch to light succeeds" switch false
+check "switch to light: no conflicts" bash -c '! git grep -nE "^(<<<<<<<|>>>>>>>)( |$)"'
+check "switch to light: no rejected hunks" test -z "$(git ls-files --others --exclude-standard '*.rej')"
+check "switch to light: only the project's own docs are left" diff <(find "$docs" -type f) <(echo "$docs/decisions/accepted/ADR0001-ours.md")
+check "switch to light: planning skills removed" test ! -e .claude/skills/planning-session
+check "switch to light: planning rules removed" bash -c '! grep -q move-doc .claude/settings.json'
+check "switch to light: project template's rules kept" jq -e '.permissions.allow | index("Bash(just run-tests)")' .claude/settings.json
+save 'Light'
+check "switch back succeeds" switch true
+check "switch back: planning docs restored" test -f "$docs/planning.md" -a -f "$docs/glossary.md"
+check "switch back: the project's own docs are kept" grep -qx '# ADR0001: Ours' "$docs/decisions/accepted/ADR0001-ours.md"
+check "switch back: planning rules restored" grep -q move-doc .claude/settings.json
+
 finish

@@ -4,7 +4,7 @@
 
 - Ticket and verdict, one of:
   - **pass**: every item is met.
-  - **fail**: the work misses an item, `{{ check_command }}` fails, or the diff contradicts an ADR.
+  - **fail**: the work misses an item, `{{ check_command }}` fails, {% if planning_docs %}or the diff contradicts an ADR.{% else %}or the diff contradicts a decision on the ticket.{% endif %}
   - **blocked-env**: nothing failed, but the environment prevented a check.
   - {{ tier_verdict }}
 - Per "Done when" item: pass, fail, or blocked, how you checked it, and the evidence.

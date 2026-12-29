@@ -48,6 +48,13 @@ create-test-projects: clean-test-projects
         --data 'update_command=compose update' \
         --data disable_commit_signing=false
 
+    # The light workflow: no planning docs.
+    just _create-test-project light \
+        --data project_name=light \
+        --data github_repo=example/light \
+        --data generate_claude_md=true \
+        --data planning_docs=false
+
     # The project template only: the test adds template-agents itself, from an
     # older revision, and then updates it.
     mkdir -p test/update/files
